@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import {
   AlertCircle,
   ArrowLeft,
+  Calendar,
   CheckCircle2,
   RefreshCw,
   Ticket,
@@ -17,7 +18,12 @@ import {
   cancelAdminBookingApi,
   getAdminFlightDetailApi,
 } from "@/lib/api-client";
-import { formatDate, formatPrice, formatTime } from "@/lib/utils";
+import {
+  formatDate,
+  formatOperatingDays,
+  formatPrice,
+  formatTime,
+} from "@/lib/utils";
 import { SeatMap } from "@/components/admin/SeatMap";
 import { DataTable, type DataTableColumn } from "@/components/admin/DataTable";
 import { ConfirmDialog } from "@/components/admin/ConfirmDialog";
@@ -29,13 +35,15 @@ interface AdminFlightDetailPageProps {
   params: Promise<{ id: string }>;
 }
 
-// Ye AdminFlightDetailPage component ek flight ki seat occupancy map aur us flight ki saari bookings dikhata hai aur cancel action support karta hai. Input: params Promise<{ id }>. Output: flight seats & bookings JSX.
+// Ye AdminFlightDetailPage component date picker ke saath kisi bhi date ki flight seats (total, booked, available) aur us date ki bookings dikhata hai. Input: params Promise<{ id }>. Output: flight seats & bookings JSX.
 export default function AdminFlightDetailPage({
   params,
 }: AdminFlightDetailPageProps) {
   const { id } = use(params);
 
   const [flight, setFlight] = useState<AdminFlight | null>(null);
+  const [selectedDate, setSelectedDate] = useState<string>("");
+  const [runsOnSelectedDate, setRunsOnSelectedDate] = useState(true);
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isNotFound, setIsNotFound] = useState(false);
@@ -46,20 +54,27 @@ export default function AdminFlightDetailPage({
   const [isCancelling, setIsCancelling] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
-  // Flight ID ya reloadKey badalne par /api/admin/flights/[id] se seats + bookings fetch karte hain
+  // Flight ID, selectedDate ya reloadKey badalne par /api/admin/flights/[id] se date-wise seats aur bookings fetch karte hain
   useEffect(() => {
     let cancelled = false;
-    getAdminFlightDetailApi(id)
+    getAdminFlightDetailApi(id, selectedDate || undefined)
       .then((data) => {
         if (!cancelled) {
           setFlight(data.flight);
           setBookings(data.bookings);
+          setRunsOnSelectedDate(data.runsOnSelectedDate);
+          if (!selectedDate) {
+            setSelectedDate(data.selectedDate);
+          }
           setError(null);
         }
       })
       .catch((err: unknown) => {
         if (!cancelled) {
-          if (err instanceof ApiError && (err.status === 404 || err.status === 400)) {
+          if (
+            err instanceof ApiError &&
+            (err.status === 404 || err.status === 400)
+          ) {
             setIsNotFound(true);
           } else if (err instanceof ApiError) {
             setError(err.message);
@@ -77,7 +92,7 @@ export default function AdminFlightDetailPage({
     return () => {
       cancelled = true;
     };
-  }, [id, reloadKey]);
+  }, [id, selectedDate, reloadKey]);
 
   // Ye handler data dubara load karne ke liye reloadKey increment karta hai. Input: koi nahi. Output: void.
   function triggerReload() {
@@ -86,7 +101,7 @@ export default function AdminFlightDetailPage({
     setReloadKey((prev) => prev + 1);
   }
 
-  // Ye handler confirmation ke baad booking cancel karke flight seats aur bookings list refresh karta hai. Input: koi nahi. Output: Promise<void>.
+  // Ye handler confirmation ke baad booking cancel karke us date ki seats aur bookings list refresh karta hai. Input: koi nahi. Output: Promise<void>.
   async function handleConfirmCancel() {
     if (!cancelTarget) return;
     setIsCancelling(true);
@@ -136,6 +151,15 @@ export default function AdminFlightDetailPage({
             {row.user ? `${row.user.name} (${row.user.email})` : "User"}
           </p>
         </div>
+      ),
+    },
+    {
+      key: "travelDate",
+      header: "Travel Date",
+      render: (row) => (
+        <span className="text-xs font-medium text-slate-700">
+          {formatDate(row.travelDate)}
+        </span>
       ),
     },
     {
@@ -194,6 +218,28 @@ export default function AdminFlightDetailPage({
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           Back to Flights
         </Link>
+
+        <div className="flex items-center gap-2">
+          <label
+            htmlFor="admin-flight-date-picker"
+            className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500"
+          >
+            <Calendar className="h-4 w-4 text-sky-600" aria-hidden="true" />
+            Check Date:
+          </label>
+          <input
+            id="admin-flight-date-picker"
+            type="date"
+            value={selectedDate}
+            onChange={(e) => {
+              if (e.target.value) {
+                setIsLoading(true);
+                setSelectedDate(e.target.value);
+              }
+            }}
+            className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
+          />
+        </div>
       </div>
 
       {statusMessage && (
@@ -239,15 +285,25 @@ export default function AdminFlightDetailPage({
                   {flight.from} ({flight.fromCode}) → {flight.to} ({flight.toCode})
                 </h1>
                 <p className="mt-1 text-sm text-slate-500">
-                  {formatDate(flight.date)} · {formatTime(flight.departureTime)} –{" "}
+                  {flight.scheduleType === "daily"
+                    ? `Daily (${formatOperatingDays(flight.operatingDays)})`
+                    : `Special (${flight.date ? formatDate(flight.date) : "N/A"})`}{" "}
+                  · {formatTime(flight.departureTime)} –{" "}
                   {formatTime(flight.arrivalTime)} · {formatPrice(flight.price)} / seat
                 </p>
               </div>
-              <Badge
-                variant={flight.status === "scheduled" ? "success" : "danger"}
-              >
-                {flight.status === "scheduled" ? "Scheduled" : "Cancelled"}
-              </Badge>
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant={runsOnSelectedDate ? "sky" : "warning"}>
+                  {runsOnSelectedDate
+                    ? `Operates on ${formatDate(selectedDate)}`
+                    : `Does not operate on ${formatDate(selectedDate)}`}
+                </Badge>
+                <Badge
+                  variant={flight.status === "scheduled" ? "success" : "danger"}
+                >
+                  {flight.status === "scheduled" ? "Scheduled" : "Cancelled"}
+                </Badge>
+              </div>
             </div>
           </Card>
 
@@ -259,15 +315,15 @@ export default function AdminFlightDetailPage({
 
           <div className="space-y-3">
             <h2 className="text-lg font-bold text-slate-900">
-              Flight Bookings ({bookings.length})
+              Bookings on {formatDate(selectedDate)} ({bookings.length})
             </h2>
             <DataTable
               columns={bookingColumns}
               data={bookings}
               keyExtractor={(row) => row.id}
               emptyIcon={<Ticket className="h-7 w-7" aria-hidden="true" />}
-              emptyTitle="Is flight par abhi koi booking nahi hai"
-              emptyDescription="Jab passengers is flight par ticket book karenge to unki list yahan dikhegi."
+              emptyTitle="Is date par koi booking nahi hai"
+              emptyDescription="Upar date picker se kisi aur date ki seats aur bookings check karein."
             />
           </div>
         </>
@@ -278,7 +334,7 @@ export default function AdminFlightDetailPage({
         title="Cancel this booking?"
         description={
           cancelTarget
-            ? `Booking ${cancelTarget.bookingCode ?? cancelTarget.id} (${cancelTarget.seats} seats) cancel ho jayegi aur seats flight me wapas add ho jayengi.`
+            ? `Booking ${cancelTarget.bookingCode ?? cancelTarget.id} (${cancelTarget.seats} seats on ${formatDate(cancelTarget.travelDate)}) cancel ho jayegi aur us date ki seats restore ho jayengi.`
             : ""
         }
         confirmLabel="Yes, Cancel Booking"

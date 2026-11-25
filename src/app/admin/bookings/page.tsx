@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
 import {
   AlertCircle,
   CheckCircle2,
@@ -23,8 +23,15 @@ import {
   getAdminBookingsApi,
   getAdminFlightsApi,
   getAdminUsersApi,
+  getFlightByIdApi,
 } from "@/lib/api-client";
-import { formatDate, formatPrice } from "@/lib/utils";
+import {
+  formatDate,
+  formatOperatingDays,
+  formatPrice,
+  getClientOperatingDates,
+  getTodayDateString,
+} from "@/lib/utils";
 import { DataTable, type DataTableColumn } from "@/components/admin/DataTable";
 import { ConfirmDialog } from "@/components/admin/ConfirmDialog";
 import { Badge } from "@/components/ui/Badge";
@@ -32,8 +39,16 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 
-// Ye AdminBookingsPage component admin ko saari bookings filter/search karne, kisi user ke naam se booking create karne aur cancel karne deta hai. Input: koi nahi. Output: bookings management JSX.
+const EMPTY_SUBSCRIBE = () => () => {};
+
+// Ye AdminBookingsPage component admin ko saari bookings filter/search karne, specific travelDate ke saath kisi user ke liye booking create karne aur cancel karne deta hai. Input: koi nahi. Output: bookings management JSX.
 export default function AdminBookingsPage() {
+  const todayDate = useSyncExternalStore(
+    EMPTY_SUBSCRIBE,
+    getTodayDateString,
+    () => ""
+  );
+
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [pagination, setPagination] = useState<PaginationMeta | null>(null);
   const [searchInput, setSearchInput] = useState("");
@@ -57,6 +72,11 @@ export default function AdminBookingsPage() {
   const [userSearch, setUserSearch] = useState("");
   const [selectedUserId, setSelectedUserId] = useState("");
   const [selectedFlightId, setSelectedFlightId] = useState("");
+  const [travelDate, setTravelDate] = useState("");
+  const [availableSeatsForDate, setAvailableSeatsForDate] = useState<
+    number | null
+  >(null);
+  const [runsOnDate, setRunsOnDate] = useState<boolean>(true);
   const [passengerName, setPassengerName] = useState("");
   const [seats, setSeats] = useState(1);
   const [modalError, setModalError] = useState<string | null>(null);
@@ -104,7 +124,11 @@ export default function AdminBookingsPage() {
     let cancelled = false;
 
     Promise.all([
-      getAdminUsersApi({ search: userSearch.trim() || undefined, status: "active", limit: 25 }),
+      getAdminUsersApi({
+        search: userSearch.trim() || undefined,
+        status: "active",
+        limit: 25,
+      }),
       getAdminFlightsApi({ status: "scheduled", limit: 50 }),
     ])
       .then(([usersRes, flightsRes]) => {
@@ -128,6 +152,30 @@ export default function AdminBookingsPage() {
     };
   }, [isCreateOpen, userSearch]);
 
+  // Flight aur travelDate select hone par live us date ki seat availability check karte hain
+  useEffect(() => {
+    if (!isCreateOpen || !selectedFlightId || !travelDate) {
+      return;
+    }
+    let cancelled = false;
+    getFlightByIdApi(selectedFlightId, travelDate)
+      .then((res) => {
+        if (!cancelled) {
+          setAvailableSeatsForDate(res.flight.seatsAvailable);
+          setRunsOnDate(res.runsOnSelectedDate);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setAvailableSeatsForDate(null);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isCreateOpen, selectedFlightId, travelDate]);
+
   // Ye helper bookings list refresh karne ke liye state update karta hai. Input: koi nahi. Output: void.
   function triggerReload() {
     setIsLoading(true);
@@ -135,7 +183,25 @@ export default function AdminBookingsPage() {
     setReloadKey((prev) => prev + 1);
   }
 
-  // Ye handler confirmation dialog par booking cancel karta hai aur seats wapas add karwata hai. Input: koi nahi. Output: Promise<void>.
+  // Ye handler flight change par default valid travelDate set karta hai. Input: flightId string. Output: void.
+  function handleFlightSelectChange(flightId: string) {
+    setSelectedFlightId(flightId);
+    setAvailableSeatsForDate(null);
+    setRunsOnDate(true);
+    const flight = flightsOptions.find((f) => f.id === flightId);
+    if (!flight) {
+      setTravelDate("");
+      return;
+    }
+    if (flight.scheduleType === "special") {
+      setTravelDate(flight.date ?? "");
+    } else {
+      const nextDates = getClientOperatingDates(flight.operatingDays, 1, 60);
+      setTravelDate(nextDates[0] ?? todayDate);
+    }
+  }
+
+  // Ye handler confirmation dialog par booking cancel karta hai. Input: koi nahi. Output: Promise<void>.
   async function handleConfirmCancel() {
     if (!cancelTarget) return;
     setIsCancelling(true);
@@ -145,7 +211,7 @@ export default function AdminBookingsPage() {
     try {
       await cancelAdminBookingApi(cancelTarget.id);
       setActionMessage(
-        `Booking ${cancelTarget.bookingCode ?? cancelTarget.id} cancel ho gayi aur seats restore kar di gayi.`
+        `Booking ${cancelTarget.bookingCode ?? cancelTarget.id} cancel ho gayi aur us date ki seats restore kar di gayin.`
       );
       setCancelTarget(null);
       triggerReload();
@@ -177,13 +243,24 @@ export default function AdminBookingsPage() {
       setModalError("Flight select karein.");
       return;
     }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(travelDate)) {
+      setModalError("Valid travel date select karein.");
+      return;
+    }
+    if (!runsOnDate) {
+      setModalError("Selected flight is travel date par operate nahi karti.");
+      return;
+    }
     if (passengerName.trim().length < 2) {
       setModalError("Passenger naam kam se kam 2 characters ka likhein.");
       return;
     }
-    if (selectedFlight && seats > selectedFlight.seatsAvailable) {
+    if (
+      availableSeatsForDate !== null &&
+      seats > availableSeatsForDate
+    ) {
       setModalError(
-        `Is flight me sirf ${selectedFlight.seatsAvailable} seats available hain.`
+        `Is date par sirf ${availableSeatsForDate} seats available hain.`
       );
       return;
     }
@@ -195,17 +272,19 @@ export default function AdminBookingsPage() {
         userId: selectedUserId,
         flightId: selectedFlightId,
         passengerName: passengerName.trim(),
+        travelDate,
         seats,
       });
 
       setIsCreateOpen(false);
       setSelectedUserId("");
       setSelectedFlightId("");
+      setTravelDate("");
       setPassengerName("");
       setSeats(1);
       setActionError(null);
       setActionMessage(
-        `Booking ${res.booking.bookingCode ?? res.booking.id} create ho gayi hai.`
+        `Booking ${res.booking.bookingCode ?? res.booking.id} (${formatDate(res.booking.travelDate)}) create ho gayi hai.`
       );
       triggerReload();
     } catch (err) {
@@ -243,7 +322,7 @@ export default function AdminBookingsPage() {
     },
     {
       key: "flight",
-      header: "Flight",
+      header: "Flight & Travel Date",
       render: (row) =>
         row.flight ? (
           <div>
@@ -251,11 +330,13 @@ export default function AdminBookingsPage() {
               {row.flight.fromCode} → {row.flight.toCode} ({row.flight.flightNumber})
             </p>
             <p className="text-xs text-slate-500">
-              {formatDate(row.flight.date)}
+              Travel: {formatDate(row.travelDate)}
             </p>
           </div>
         ) : (
-          <span className="text-xs text-slate-400">Unavailable</span>
+          <span className="text-xs text-slate-400">
+            {formatDate(row.travelDate)}
+          </span>
         ),
     },
     {
@@ -426,7 +507,7 @@ export default function AdminBookingsPage() {
                   Create Booking for User
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Selected user ke My Bookings me ticket turant dikhega
+                  Selected user aur travel date ke liye seat reserve karein
                 </p>
               </div>
               <button
@@ -498,20 +579,50 @@ export default function AdminBookingsPage() {
                 <select
                   id="admin-booking-flight"
                   value={selectedFlightId}
-                  onChange={(e) => setSelectedFlightId(e.target.value)}
+                  onChange={(e) => handleFlightSelectChange(e.target.value)}
                   required
                   className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
                 >
                   <option value="">-- Choose a scheduled flight --</option>
-                  {flightsOptions
-                    .filter((f) => f.seatsAvailable > 0)
-                    .map((f) => (
-                      <option key={f.id} value={f.id}>
-                        {f.flightNumber}: {f.fromCode} → {f.toCode} ({formatDate(f.date)}) · {formatPrice(f.price)} · {f.seatsAvailable} seats
-                      </option>
-                    ))}
+                  {flightsOptions.map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.flightNumber}: {f.fromCode} → {f.toCode} (
+                      {f.scheduleType === "daily"
+                        ? `Daily: ${formatOperatingDays(f.operatingDays)}`
+                        : `Special: ${f.date ?? ""}`}
+                      ) · {formatPrice(f.price)}
+                    </option>
+                  ))}
                 </select>
               </div>
+
+              {selectedFlight && (
+                <div className="space-y-1.5">
+                  <Input
+                    label="Travel Date"
+                    name="travelDate"
+                    type="date"
+                    min={todayDate || undefined}
+                    value={travelDate}
+                    disabled={selectedFlight.scheduleType === "special"}
+                    onChange={(e) => setTravelDate(e.target.value)}
+                    required
+                  />
+                  {travelDate && (
+                    <p
+                      className={`text-xs font-medium ${
+                        runsOnDate ? "text-emerald-700" : "text-rose-600"
+                      }`}
+                    >
+                      {!runsOnDate
+                        ? "Ye flight is date par operate nahi karti."
+                        : availableSeatsForDate !== null
+                          ? `${availableSeatsForDate} seats available on ${formatDate(travelDate)}`
+                          : "Checking seat availability..."}
+                    </p>
+                  )}
+                </div>
+              )}
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div className="sm:col-span-2">
@@ -541,7 +652,12 @@ export default function AdminBookingsPage() {
                       {
                         length: Math.max(
                           1,
-                          Math.min(9, selectedFlight?.seatsAvailable ?? 9)
+                          Math.min(
+                            9,
+                            availableSeatsForDate ??
+                              selectedFlight?.seatsTotal ??
+                              9
+                          )
                         ),
                       },
                       (_, idx) => idx + 1
@@ -557,7 +673,8 @@ export default function AdminBookingsPage() {
               {selectedFlight && (
                 <div className="flex items-center justify-between rounded-xl bg-slate-50 px-4 py-3 text-sm">
                   <span className="font-medium text-slate-600">
-                    Total Server Fare ({formatPrice(selectedFlight.price)} × {seats})
+                    Total Server Fare ({formatPrice(selectedFlight.price)} ×{" "}
+                    {seats})
                   </span>
                   <span className="text-lg font-bold text-sky-700">
                     {formatPrice(liveTotalPrice)}
@@ -573,7 +690,11 @@ export default function AdminBookingsPage() {
                 >
                   Cancel
                 </Button>
-                <Button type="submit" isLoading={isCreating}>
+                <Button
+                  type="submit"
+                  isLoading={isCreating}
+                  disabled={!runsOnDate || availableSeatsForDate === 0}
+                >
                   Confirm Admin Booking
                 </Button>
               </div>
@@ -587,7 +708,7 @@ export default function AdminBookingsPage() {
         title="Cancel this booking?"
         description={
           cancelTarget
-            ? `Booking ${cancelTarget.bookingCode ?? cancelTarget.id} (${cancelTarget.seats} seats) cancel ho jayegi aur booked seats flight me wapas add ho jayengi.`
+            ? `Booking ${cancelTarget.bookingCode ?? cancelTarget.id} (${cancelTarget.seats} seats on ${formatDate(cancelTarget.travelDate)}) cancel ho jayegi aur us date ki seats restore ho jayengi.`
             : ""
         }
         confirmLabel="Yes, Cancel Booking"
