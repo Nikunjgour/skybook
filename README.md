@@ -6,14 +6,14 @@
 
 - **Authentication:** Signup, Login, Logout aur current user session (`/api/auth/*`) JWT httpOnly cookies (`jose`) aur `bcryptjs` password hashing ke saath.
 - **Flight Search & Filters:** Origin, destination, date (past dates blocked), aur travelers ke basis par flight search; price, airline, departure time slots, aur duration/price/departure sorting.
-- **Instant Seat Booking:** Live seat availability check, server-side `totalPrice` calculation, atomic seat decrement, aur unique booking code (`SKY` + 6 characters).
-- **My Bookings & E-Ticket:** User-scoped bookings dashboard (`Confirmed` / `Cancelled` tabs), confirmation dialog ke saath booking cancellation (seats automatically restore hoti hain), aur printable boarding-pass style E-Ticket view.
+- **Instant Seat Booking & Date-wise Availability:** Daily (recurring operating days) aur Special (one-time date) schedules ke saath har `travelDate` ke liye live seat availability calculation (`seatsTotal - confirmed bookings`), server-side `totalPrice`, aur unique booking code (`SKY` + 6 characters).
+- **My Bookings & E-Ticket:** User-scoped bookings dashboard (`Confirmed` / `Cancelled` tabs), confirmation dialog ke saath booking cancellation (availability dynamically restore hoti hai), aur printable boarding-pass style E-Ticket view (`travelDate` ke saath).
 - **Route Protection:** Middleware aur client auth guards unauthenticated users ko `/bookings` routes se `/login` par aur non-admin users ko `/admin` se `/` par redirect karte hain.
 - **Admin Panel (`/admin`):**
   - Dashboard stats (total users, flights, bookings, booking value, today's bookings)
-  - Flight CRUD (add, edit schedule/price/seats/status, delete guard if confirmed bookings exist)
-  - Seat occupancy & cabin seat map + flight-specific bookings view (`/admin/flights/[id]`)
-  - Bookings management (filter/search, admin booking for any active user, cancel & restore seats)
+  - Flight CRUD (Daily vs Special schedule type, operating days Mon–Sun, date-wise seat occupancy, delete guard if confirmed bookings exist)
+  - Flight seat occupancy & date-wise bookings view (`/admin/flights/[id]`)
+  - Bookings management (filter/search, admin booking with `travelDate` for any active user, cancel booking)
   - User management (search, role toggle, block/unblock, user delete with booking cleanup, self/last-admin protection)
 
 ## Admin Setup & Credentials
@@ -58,6 +58,7 @@ src/
     api-response.ts
     auth.ts
     db.ts
+    flight-availability.ts
     utils.ts
     validations.ts
   models/
@@ -68,8 +69,15 @@ src/
     index.ts
   middleware.ts
 scripts/
+  migrate-schedule.ts
   seed.ts
 ```
+
+## Schedule Types & Date-wise Availability
+
+- **Daily / Regular Flights (`scheduleType: "daily"`):** `operatingDays` (`0..6`, Sun–Sat) ke hisaab se har week operate hoti hain (koi fixed `date` nahi). Users flight details page par agle 60 din ki operating dates me se apni `travelDate` choose kar sakte hain.
+- **Special Flights (`scheduleType: "special"`):** Ek specific `date` (`YYYY-MM-DD`) par chalti hain.
+- **Date-wise Seat Calculation:** `src/lib/flight-availability.ts` har `(flightId, travelDate)` ke liye confirmed bookings sum karke `seatsTotal - bookedSeats` calculate karta hai, isliye ek date par seats book ya cancel hone se doosri date ki availability affect nahi hoti.
 
 ## Setup & Run Locally
 
@@ -104,4 +112,5 @@ scripts/
 - `npm run build` — Production build aur TypeScript check chalayein
 - `npm run start` — Production server start karein
 - `npm run lint` — ESLint check chalayein
-- `npm run seed` — MongoDB me sample flights seed karein
+- `npm run seed` — MongoDB me sample Daily/Special flights aur admin account seed karein
+- `npm run migrate` — Legacy flights ko `"special"` schedule aur bookings me `travelDate` backfill karein

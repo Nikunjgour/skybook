@@ -42,9 +42,15 @@ Current phase: **Phase 4 (Admin Panel) completed — All phases completed**.
 
 ## Data Models (Phase 2)
 
-- **User:** name, email (unique), passwordHash, createdAt
-- **Flight:** airline, flightNumber, from, to, departureTime, arrivalTime, date, price, seatsAvailable
-- **Booking:** userId, flightId, passengerName, seats, totalPrice, status (`confirmed` | `cancelled`), createdAt
+- **User:** name, email (unique), passwordHash, role (`"user"` | `"admin"`), isBlocked, createdAt
+- **Flight:** airline, flightNumber, from, to, departureTime, arrivalTime, scheduleType (`"daily"` | `"special"`), operatingDays (`number[]`), date (`string | null`), price, seatsTotal, status (`"scheduled"` | `"cancelled"`)
+- **Booking:** userId, flightId, passengerName, travelDate (`YYYY-MM-DD`), seats, totalPrice, bookingCode, status (`confirmed` | `cancelled`), createdAt
+
+## Schedule Types & Date-wise Availability
+
+- Flights support `scheduleType`: `"daily"` (recurring via `operatingDays` `0..6`, no `date`) and `"special"` (single `date` `YYYY-MM-DD`).
+- Availability is computed dynamically per `(flightId, travelDate)` in `src/lib/flight-availability.ts` (`seatsTotal - sum(confirmed bookings for that date)`), with MongoDB transaction + per-key mutex reservation in `createDateBookingSafely()`.
+- Legacy flights/bookings can be backfilled via `npm run migrate` (`scripts/migrate-schedule.ts`).
 
 ## API Routes (Phase 2)
 
