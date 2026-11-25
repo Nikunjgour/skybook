@@ -1,9 +1,11 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { CheckCircle2, Eye, EyeOff, Lock, Mail, Plane } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { AlertCircle, Eye, EyeOff, Lock, Mail, Plane } from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
+import { ApiError, loginApi } from "@/lib/api-client";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
@@ -13,39 +15,60 @@ interface LoginErrors {
   password?: string;
 }
 
-// Ye LoginForm component client-side email/password validation aur mock login flow handle karta hai
+// Ye helper redirect query param ko sanitize karta hai taaki sirf internal paths par hi redirect ho. Input: raw redirect string ya null. Output: safe internal path string.
+function getSafeRedirectPath(rawRedirect: string | null): string {
+  if (!rawRedirect || !rawRedirect.startsWith("/") || rawRedirect.startsWith("//")) {
+    return "/";
+  }
+  return rawRedirect;
+}
+
+// Ye LoginForm component real /api/auth/login endpoint se authenticate karke user ko redirect karta hai. Input: koi nahi. Output: login form Card JSX.
 export function LoginForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const { user, isLoading: authLoading, setUser } = useAuth();
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState<LoginErrors>({});
+  const [apiError, setApiError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-  // Ye function email aur password fields ko client-side validate karta hai
+  const redirectTo = getSafeRedirectPath(searchParams.get("redirect"));
+
+  // Agar user pehle se logged in hai to login page ki jagah destination/home par bhejte hain
+  useEffect(() => {
+    if (!authLoading && user) {
+      router.replace(redirectTo);
+    }
+  }, [authLoading, user, redirectTo, router]);
+
+  // Ye function email aur password fields ko client-side validate karta hai. Input: state values. Output: LoginErrors object.
   function validate(): LoginErrors {
     const nextErrors: LoginErrors = {};
     const trimmedEmail = email.trim();
 
     if (!trimmedEmail) {
-      nextErrors.email = "Email address is required.";
+      nextErrors.email = "Email address zaruri hai.";
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-      nextErrors.email = "Please enter a valid email address.";
+      nextErrors.email = "Sahi email address enter karein.";
     }
 
     if (!password) {
-      nextErrors.password = "Password is required.";
+      nextErrors.password = "Password zaruri hai.";
     } else if (password.length < 6) {
-      nextErrors.password = "Password must be at least 6 characters.";
+      nextErrors.password = "Password kam se kam 6 characters ka hona chahiye.";
     }
 
     return nextErrors;
   }
 
-  // Ye function form submit hone par validation run karke mock login success dikhata hai
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  // Ye function form submit hone par /api/auth/login call karta hai aur auth context update karta hai. Input: FormEvent. Output: Promise<void>.
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setApiError(null);
     const validationErrors = validate();
 
     if (Object.keys(validationErrors).length > 0) {
@@ -56,13 +79,23 @@ export function LoginForm() {
     setErrors({});
     setIsSubmitting(true);
 
-    setTimeout(() => {
+    try {
+      const data = await loginApi({
+        email: email.trim(),
+        password,
+      });
+      setUser(data.user);
+      router.push(redirectTo);
+      router.refresh();
+    } catch (error) {
+      if (error instanceof ApiError) {
+        setApiError(error.message);
+      } else {
+        setApiError("Login karte waqt network error aaya.");
+      }
+    } finally {
       setIsSubmitting(false);
-      setSuccessMessage("Signed in successfully! Redirecting to your bookings...");
-      setTimeout(() => {
-        router.push("/bookings");
-      }, 650);
-    }, 450);
+    }
   }
 
   return (
@@ -79,13 +112,13 @@ export function LoginForm() {
         </p>
       </div>
 
-      {successMessage && (
+      {apiError && (
         <div
-          role="status"
-          className="mt-5 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700"
+          role="alert"
+          className="mt-5 flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700"
         >
-          <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-          {successMessage}
+          <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>{apiError}</span>
         </div>
       )}
 
@@ -128,7 +161,7 @@ export function LoginForm() {
               type="button"
               onClick={() => setShowPassword((prev) => !prev)}
               aria-label={showPassword ? "Hide password" : "Show password"}
-              className="absolute right-3 top-9 text-slate-400 transition-colors hover:text-slate-600"
+              className="absolute right-3 top-9 text-slate-400 transition-colors hover:text-slate-600 cursor-pointer"
             >
               {showPassword ? (
                 <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -153,7 +186,11 @@ export function LoginForm() {
       <p className="mt-6 text-center text-sm text-slate-500">
         Don&apos;t have an account?{" "}
         <Link
-          href="/signup"
+          href={
+            redirectTo !== "/"
+              ? `/signup?redirect=${encodeURIComponent(redirectTo)}`
+              : "/signup"
+          }
           className="font-semibold text-sky-600 hover:text-sky-700"
         >
           Sign up
