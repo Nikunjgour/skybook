@@ -3,11 +3,17 @@
 import { Suspense, use, useEffect, useState } from "react";
 import Link from "next/link";
 import { notFound, useSearchParams } from "next/navigation";
-import { AlertCircle, ArrowLeft, RefreshCw } from "lucide-react";
+import { AlertCircle, ArrowLeft, Calendar, RefreshCw } from "lucide-react";
 import type { Flight } from "@/types";
 import { ApiError, getFlightByIdApi } from "@/lib/api-client";
+import {
+  formatDate,
+  formatOperatingDays,
+  getClientOperatingDates,
+} from "@/lib/utils";
 import { FlightDetails } from "@/components/flights/FlightDetails";
 import { BookingForm } from "@/components/bookings/BookingForm";
+import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Spinner } from "@/components/ui/Spinner";
@@ -16,10 +22,11 @@ interface FlightDetailPageProps {
   params: Promise<{ id: string }>;
 }
 
-// Ye inner component /api/flights/[id] se flight fetch karke FlightDetails aur BookingForm render karta hai. Input: flight id string. Output: flight detail JSX.
+// Ye inner component /api/flights/[id] se flight aur date-wise availability fetch karke FlightDetails, daily travel date picker aur BookingForm render karta hai. Input: flight id string. Output: flight detail JSX.
 function FlightDetailContent({ id }: { id: string }) {
   const searchParams = useSearchParams();
 
+  const dateParam = (searchParams.get("date") ?? "").trim();
   const passengersRaw = Number(searchParams.get("passengers") ?? "1");
   const initialSeats =
     Number.isFinite(passengersRaw) && passengersRaw >= 1
@@ -27,18 +34,24 @@ function FlightDetailContent({ id }: { id: string }) {
       : 1;
 
   const [flight, setFlight] = useState<Flight | null>(null);
+  const [runsOnSelectedDate, setRunsOnSelectedDate] = useState(true);
+  const [selectedDateOverride, setSelectedDateOverride] = useState("");
   const [isLoading, setIsLoading] = useState(true);
+  const [isCheckingDate, setIsCheckingDate] = useState(false);
   const [isNotFound, setIsNotFound] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
-  // Flight ID ya retry trigger badalne par /api/flights/[id] se details fetch karte hain
+  const requestedDate = selectedDateOverride || dateParam;
+
+  // Flight ID, chuni hui travel date ya retry trigger badalne par /api/flights/[id] se live seats fetch karte hain
   useEffect(() => {
     let cancelled = false;
-    getFlightByIdApi(id)
+    getFlightByIdApi(id, requestedDate || undefined)
       .then((data) => {
         if (!cancelled) {
           setFlight(data.flight);
+          setRunsOnSelectedDate(data.runsOnSelectedDate);
           setError(null);
           setIsNotFound(false);
         }
@@ -60,13 +73,14 @@ function FlightDetailContent({ id }: { id: string }) {
       .finally(() => {
         if (!cancelled) {
           setIsLoading(false);
+          setIsCheckingDate(false);
         }
       });
 
     return () => {
       cancelled = true;
     };
-  }, [id, reloadKey]);
+  }, [id, requestedDate, reloadKey]);
 
   // Ye handler error aane par flight detail dubara fetch karne ke liye state reset karta hai. Input: koi nahi. Output: void.
   function handleRetry() {
@@ -75,9 +89,25 @@ function FlightDetailContent({ id }: { id: string }) {
     setReloadKey((prev) => prev + 1);
   }
 
+  // Ye handler Daily flight ke travel date dropdown badalne par nayi date set karke seat availability refresh trigger karta hai. Input: date string. Output: void.
+  function handleDateChange(newDate: string) {
+    setIsCheckingDate(true);
+    setSelectedDateOverride(newDate);
+  }
+
   if (isNotFound) {
     notFound();
   }
+
+  const activeTravelDate =
+    requestedDate || flight?.displayDate || flight?.date || "";
+  const isDailyFlight = flight?.scheduleType === "daily";
+  const operatingDateOptions = isDailyFlight
+    ? getClientOperatingDates(flight.operatingDays ?? [], 60, 60)
+    : [];
+  const hasCurrentInOptions =
+    Boolean(activeTravelDate) &&
+    operatingDateOptions.includes(activeTravelDate);
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
@@ -126,10 +156,66 @@ function FlightDetailContent({ id }: { id: string }) {
       ) : (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           <div className="lg:col-span-7">
-            <FlightDetails flight={flight} />
+            <FlightDetails
+              flight={flight}
+              selectedDate={activeTravelDate}
+              runsOnSelectedDate={runsOnSelectedDate}
+            />
           </div>
-          <div className="lg:col-span-5">
-            <BookingForm flight={flight} initialSeats={initialSeats} />
+          <div className="space-y-4 lg:col-span-5">
+            {isDailyFlight && (
+              <Card padding="md">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label
+                    htmlFor="flight-travel-date"
+                    className="flex items-center gap-1.5 text-sm font-bold text-slate-900"
+                  >
+                    <Calendar
+                      className="h-4 w-4 text-sky-600"
+                      aria-hidden="true"
+                    />
+                    Select Travel Date
+                  </label>
+                  <Badge variant="sky">
+                    {formatOperatingDays(flight.operatingDays)}
+                  </Badge>
+                </div>
+
+                <select
+                  id="flight-travel-date"
+                  value={activeTravelDate}
+                  onChange={(e) => handleDateChange(e.target.value)}
+                  className="mt-3 h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
+                >
+                  {activeTravelDate && !hasCurrentInOptions && (
+                    <option value={activeTravelDate}>
+                      {formatDate(activeTravelDate)} (Not operating)
+                    </option>
+                  )}
+                  {operatingDateOptions.map((optionDate) => (
+                    <option key={optionDate} value={optionDate}>
+                      {formatDate(optionDate)}
+                    </option>
+                  ))}
+                </select>
+
+                <p className="mt-2 text-xs text-slate-500">
+                  {isCheckingDate
+                    ? "Selected date ki seats check ho rahi hain..."
+                    : runsOnSelectedDate
+                      ? `${formatDate(activeTravelDate)} par ${flight.seatsAvailable} seats available hain.`
+                      : "Chuni hui date par ye flight operate nahi karti — upar se operating date chunein."}
+                </p>
+              </Card>
+            )}
+
+            <BookingForm
+              flight={flight}
+              travelDate={activeTravelDate}
+              runsOnSelectedDate={runsOnSelectedDate}
+              isCheckingDate={isCheckingDate}
+              initialSeats={initialSeats}
+            />
           </div>
         </div>
       )}

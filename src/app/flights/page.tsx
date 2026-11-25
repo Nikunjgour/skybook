@@ -282,6 +282,7 @@ function FlightsPageContent() {
                 key={flight.id}
                 flight={flight}
                 passengers={passengers}
+                selectedDate={date || undefined}
               />
             ))
           )}

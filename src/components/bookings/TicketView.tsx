@@ -148,7 +148,7 @@ export function TicketView({ booking, flight }: TicketViewProps) {
                 Travel Date
               </p>
               <p className="mt-1 text-sm font-bold text-slate-900">
-                {formatDate(flight.date)}
+                {formatDate(booking.travelDate || flight.date || "")}
               </p>
             </div>
 

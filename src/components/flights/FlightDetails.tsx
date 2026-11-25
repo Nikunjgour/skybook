@@ -11,6 +11,7 @@ import type { Flight } from "@/types";
 import {
   calculateDuration,
   formatDate,
+  formatOperatingDays,
   formatPrice,
   formatTime,
 } from "@/lib/utils";
@@ -19,14 +20,22 @@ import { Card } from "@/components/ui/Card";
 
 interface FlightDetailsProps {
   flight: Flight;
+  selectedDate?: string;
+  runsOnSelectedDate?: boolean;
 }
 
-// Ye FlightDetails component selected flight ki poori itinerary, baggage allowance aur fare summary dikhata hai. Input: Flight object. Output: flight details cards JSX.
-export function FlightDetails({ flight }: FlightDetailsProps) {
+// Ye FlightDetails component selected flight ki poori itinerary, schedule badge, baggage allowance aur fare summary dikhata hai. Input: Flight object, optional selectedDate aur runsOnSelectedDate flag. Output: flight details cards JSX.
+export function FlightDetails({
+  flight,
+  selectedDate,
+  runsOnSelectedDate = true,
+}: FlightDetailsProps) {
   const duration =
     flight.duration || calculateDuration(flight.departureTime, flight.arrivalTime);
   const isSoldOut = flight.seatsAvailable <= 0;
   const lowSeats = flight.seatsAvailable > 0 && flight.seatsAvailable <= 10;
+  const effectiveDate = selectedDate || flight.displayDate || flight.date || "";
+  const isDaily = flight.scheduleType === "daily";
 
   return (
     <div className="space-y-5">
@@ -40,13 +49,22 @@ export function FlightDetails({ flight }: FlightDetailsProps) {
               <h1 className="text-xl font-bold text-slate-900">
                 {flight.airline} · {flight.flightNumber}
               </h1>
-              <p className="text-sm text-slate-500">
-                Non-stop flight
-              </p>
+              <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-slate-500">
+                <span>Non-stop flight</span>
+                {isDaily ? (
+                  <Badge variant="sky">
+                    Daily · {formatOperatingDays(flight.operatingDays)}
+                  </Badge>
+                ) : (
+                  <Badge variant="warning">Special Flight</Badge>
+                )}
+              </div>
             </div>
           </div>
 
-          {isSoldOut ? (
+          {!runsOnSelectedDate ? (
+            <Badge variant="danger">Not operating on selected date</Badge>
+          ) : isSoldOut ? (
             <Badge variant="danger">Sold out</Badge>
           ) : (
             <Badge variant={lowSeats ? "warning" : "success"}>
@@ -68,7 +86,9 @@ export function FlightDetails({ flight }: FlightDetailsProps) {
             </p>
             <p className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-500">
               <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
-              {formatDate(flight.date)}
+              {effectiveDate
+                ? formatDate(effectiveDate)
+                : formatOperatingDays(flight.operatingDays)}
             </p>
           </div>
 

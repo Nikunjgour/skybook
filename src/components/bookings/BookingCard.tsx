@@ -94,10 +94,10 @@ export function BookingCard({
         )}
 
         <div className="space-y-1 text-xs text-slate-600 md:col-span-3 md:border-l md:border-slate-100 md:pl-4">
-          {flight && (
+          {(booking.travelDate || flight?.date) && (
             <p className="flex items-center gap-1.5 font-medium text-slate-800">
               <Calendar className="h-3.5 w-3.5 text-sky-600" aria-hidden="true" />
-              {formatDate(flight.date)}
+              {formatDate(booking.travelDate || flight?.date || "")}
             </p>
           )}
           <p>

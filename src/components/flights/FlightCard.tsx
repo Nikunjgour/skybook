@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { ArrowRight, Plane } from "lucide-react";
+import { ArrowRight, Calendar, Plane } from "lucide-react";
 import type { Flight } from "@/types";
 import {
   calculateDuration,
   formatDate,
+  formatOperatingDays,
   formatPrice,
   formatTime,
 } from "@/lib/utils";
@@ -13,33 +14,57 @@ import { Card } from "@/components/ui/Card";
 interface FlightCardProps {
   flight: Flight;
   passengers?: number;
+  selectedDate?: string;
 }
 
-// Ye FlightCard component search results me har flight ki timing, duration, seats status aur price dikhata hai. Input: flight aur optional passengers count. Output: interactive flight card JSX.
-export function FlightCard({ flight, passengers = 1 }: FlightCardProps) {
+// Ye FlightCard component search results me flight ki timing, schedule badge (Daily/Special), date-wise seats status aur price dikhata hai. Input: flight, passengers count, aur optional selectedDate. Output: interactive flight card JSX.
+export function FlightCard({
+  flight,
+  passengers = 1,
+  selectedDate,
+}: FlightCardProps) {
   const duration =
     flight.duration || calculateDuration(flight.departureTime, flight.arrivalTime);
   const isSoldOut = flight.seatsAvailable <= 0;
   const lowSeats = flight.seatsAvailable > 0 && flight.seatsAvailable <= 10;
-  const detailsHref =
-    passengers > 1
-      ? `/flights/${flight.id}?passengers=${passengers}`
-      : `/flights/${flight.id}`;
+  const effectiveDate = selectedDate || flight.displayDate || flight.date || "";
+  const isDaily = flight.scheduleType === "daily";
+
+  const queryParams = new URLSearchParams();
+  if (effectiveDate) {
+    queryParams.set("date", effectiveDate);
+  }
+  if (passengers > 1) {
+    queryParams.set("passengers", String(passengers));
+  }
+  const queryString = queryParams.toString();
+  const detailsHref = queryString
+    ? `/flights/${flight.id}?${queryString}`
+    : `/flights/${flight.id}`;
 
   return (
     <Card hoverable padding="md">
       <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex items-center gap-3.5 lg:w-44">
+        <div className="flex items-center gap-3.5 lg:w-48">
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sm font-bold text-sky-700 ring-1 ring-sky-200/70">
             {flight.airlineCode}
           </div>
-          <div>
-            <p className="text-sm font-semibold text-slate-900">
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold text-slate-900">
               {flight.airline}
             </p>
             <p className="text-xs font-medium text-slate-500">
               {flight.flightNumber}
             </p>
+            <div className="mt-1">
+              {isDaily ? (
+                <Badge variant="sky">
+                  Daily · {formatOperatingDays(flight.operatingDays)}
+                </Badge>
+              ) : (
+                <Badge variant="warning">Special</Badge>
+              )}
+            </div>
           </div>
         </div>
 
@@ -87,7 +112,14 @@ export function FlightCard({ flight, passengers = 1 }: FlightCardProps) {
             <p className="text-xl font-bold text-slate-900">
               {formatPrice(flight.price)}
             </p>
-            <p className="text-xs text-slate-500">{formatDate(flight.date)}</p>
+            <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500">
+              <Calendar className="h-3 w-3 shrink-0" aria-hidden="true" />
+              {effectiveDate
+                ? isDaily && !selectedDate
+                  ? `Next: ${formatDate(effectiveDate)}`
+                  : formatDate(effectiveDate)
+                : formatOperatingDays(flight.operatingDays)}
+            </p>
             <div className="mt-1.5">
               {isSoldOut ? (
                 <Badge variant="danger">Sold out</Badge>
