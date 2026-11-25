@@ -5,8 +5,13 @@ import { requireAdmin } from "@/lib/auth";
 import FlightModel from "@/models/Flight";
 import BookingModel from "@/models/Booking";
 import { type IUser } from "@/models/User";
+import { flightRunsOnDate, getBookedSeatsCount } from "@/lib/flight-availability";
 import { adminFlightUpdateSchema, getZodErrorMessage } from "@/lib/validations";
-import { calculateDuration } from "@/lib/utils";
+import {
+  calculateDuration,
+  getTodayDateString,
+  getWeekdayFromDateString,
+} from "@/lib/utils";
 import {
   errorResponse,
   handleServerError,
@@ -33,9 +38,9 @@ function isPopulatedUser(value: unknown): value is IUser {
   );
 }
 
-// Ye GET handler admin ke liye ek flight ki seats summary (total, booked, available) aur us flight ki saari bookings return karta hai. Input: route param id. Output: 200 flight + bookings list.
+// Ye GET handler admin ke liye ek flight aur optional ?date= par us date ki seats (total, booked, available) + bookings return karta hai. Input: route param id aur query date. Output: 200 flight + selectedDate + bookings.
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   context: AdminFlightRouteContext
 ) {
   try {
@@ -47,6 +52,11 @@ export async function GET(
       return errorResponse("Invalid flight ID format.", 400);
     }
 
+    const queryDate = (request.nextUrl.searchParams.get("date") ?? "").trim();
+    if (queryDate && !/^\d{4}-\d{2}-\d{2}$/.test(queryDate)) {
+      return errorResponse("Date YYYY-MM-DD format me honi chahiye.", 400);
+    }
+
     await connectDB();
 
     const flight = await FlightModel.findById(id);
@@ -54,7 +64,17 @@ export async function GET(
       return errorResponse("Flight nahi mili.", 404);
     }
 
-    const bookingsDocs = await BookingModel.find({ flightId: id })
+    const todayStr = getTodayDateString();
+    const selectedDate =
+      queryDate ||
+      (flight.scheduleType === "special"
+        ? (flight.date ?? todayStr)
+        : todayStr);
+
+    const bookingsDocs = await BookingModel.find({
+      flightId: id,
+      travelDate: selectedDate,
+    })
       .populate("userId", "name email")
       .sort({ createdAt: -1 });
 
@@ -62,8 +82,12 @@ export async function GET(
       return booking.status === "confirmed" ? sum + booking.seats : sum;
     }, 0);
 
-    const seatsTotal =
-      flight.seatsTotal ?? Math.max(flight.seatsAvailable + bookedSeats, 1);
+    const seatsTotal = Math.max(
+      1,
+      flight.seatsTotal ?? flight.seatsAvailable ?? 60
+    );
+    const seatsAvailable = Math.max(0, seatsTotal - bookedSeats);
+    const runsOnSelectedDate = flightRunsOnDate(flight, selectedDate);
 
     const bookings = bookingsDocs.map((booking) => {
       const userDoc = isPopulatedUser(booking.userId) ? booking.userId : null;
@@ -76,6 +100,7 @@ export async function GET(
             : "",
         flightId: booking.flightId ? booking.flightId.toString() : "",
         passengerName: booking.passengerName,
+        travelDate: booking.travelDate || selectedDate,
         seats: booking.seats,
         totalPrice: booking.totalPrice,
         bookingCode: booking.bookingCode,
@@ -102,26 +127,35 @@ export async function GET(
           fromCode: flight.fromCode,
           to: flight.to,
           toCode: flight.toCode,
-          date: flight.date,
+          scheduleType: flight.scheduleType ?? "special",
+          operatingDays: flight.operatingDays ?? [],
+          date:
+            flight.scheduleType === "special" ? (flight.date ?? null) : null,
+          displayDate: selectedDate,
           departureTime: flight.departureTime,
           arrivalTime: flight.arrivalTime,
           duration: flight.duration,
           price: flight.price,
           seatsTotal,
           bookedSeats,
-          seatsAvailable: flight.seatsAvailable,
+          seatsAvailable,
           status: flight.status ?? "scheduled",
         },
+        selectedDate,
+        runsOnSelectedDate,
         bookings,
       },
       200
     );
   } catch (error) {
-    return handleServerError(error, "Flight seats aur bookings fetch karne me error aaya.");
+    return handleServerError(
+      error,
+      "Flight seats aur bookings fetch karne me error aaya."
+    );
   }
 }
 
-// Ye PATCH handler admin ko flight schedule, price, status aur seatsTotal update karne deta hai (booked seats aur validations check karke). Input: route param id aur JSON updates. Output: 200 updated flight.
+// Ye PATCH handler admin ko flight scheduleType (daily/special switch ke saath), operatingDays, date, timings, price, status aur seatsTotal edit karne deta hai safety checks ke saath. Input: route param id aur JSON updates. Output: 200 updated flight.
 export async function PATCH(
   request: NextRequest,
   context: AdminFlightRouteContext
@@ -170,31 +204,95 @@ export async function PATCH(
       );
     }
 
-    // Confirmed bookings ki total booked seats count karte hain taaki seatsTotal usse kam na ho
-    const bookedAgg = await BookingModel.aggregate<{ bookedSeats: number }>([
+    const nextScheduleType =
+      updates.scheduleType ?? existingFlight.scheduleType ?? "special";
+    const nextOperatingDays =
+      nextScheduleType === "daily"
+        ? Array.from(
+            new Set(
+              updates.operatingDays !== undefined
+                ? updates.operatingDays
+                : existingFlight.operatingDays ?? []
+            )
+          )
+        : [];
+    const nextDate =
+      nextScheduleType === "special"
+        ? (updates.date !== undefined
+            ? (updates.date ?? undefined)
+            : existingFlight.date)
+        : undefined;
+
+    if (nextScheduleType === "daily" && nextOperatingDays.length === 0) {
+      return errorResponse(
+        "Daily flight ke liye kam se kam ek operating day chunein.",
+        400
+      );
+    }
+
+    if (nextScheduleType === "special" && !nextDate) {
+      return errorResponse(
+        "Special flight ke liye specific date select karna zaruri hai.",
+        400
+      );
+    }
+
+    const todayStr = getTodayDateString();
+
+    // Check karte hain ki aage ki koi confirmed booking naye schedule se conflict to nahi karti
+    const upcomingConfirmed = await BookingModel.find({
+      flightId: existingFlight._id,
+      status: "confirmed",
+      travelDate: { $gte: todayStr },
+    });
+
+    for (const booking of upcomingConfirmed) {
+      const bDate = booking.travelDate;
+      const matchesNewSchedule =
+        nextScheduleType === "special"
+          ? bDate === nextDate
+          : nextOperatingDays.includes(getWeekdayFromDateString(bDate));
+
+      if (!matchesNewSchedule) {
+        return errorResponse(
+          `Is flight par ${bDate} ki confirmed booking (${booking.bookingCode}) hai jo naye schedule se match nahi karti. Pehle unhe cancel karein.`,
+          400
+        );
+      }
+    }
+
+    // Kisi bhi date par max booked seats check karte hain taaki seatsTotal usse kam na ho
+    const bookedPerDate = await BookingModel.aggregate<{
+      _id: string;
+      bookedSeats: number;
+    }>([
       {
         $match: {
           flightId: existingFlight._id,
           status: "confirmed",
         },
       },
-      { $group: { _id: null, bookedSeats: { $sum: "$seats" } } },
+      { $group: { _id: "$travelDate", bookedSeats: { $sum: "$seats" } } },
     ]);
-    const bookedSeats = bookedAgg[0]?.bookedSeats ?? 0;
 
-    const currentSeatsTotal =
-      existingFlight.seatsTotal ??
-      Math.max(existingFlight.seatsAvailable + bookedSeats, 1);
+    const maxBookedOnAnyDate = bookedPerDate.reduce(
+      (max, row) => Math.max(max, row.bookedSeats),
+      0
+    );
+
+    const currentSeatsTotal = Math.max(
+      1,
+      existingFlight.seatsTotal ?? existingFlight.seatsAvailable ?? 60
+    );
     const nextSeatsTotal = updates.seatsTotal ?? currentSeatsTotal;
 
-    if (nextSeatsTotal < bookedSeats) {
+    if (nextSeatsTotal < maxBookedOnAnyDate) {
       return errorResponse(
-        `Total seats (${nextSeatsTotal}) pehle se booked seats (${bookedSeats}) se kam nahi ho sakti.`,
+        `Total seats (${nextSeatsTotal}) kisi date par already booked seats (${maxBookedOnAnyDate}) se kam nahi ho sakti.`,
         400
       );
     }
 
-    const nextSeatsAvailable = nextSeatsTotal - bookedSeats;
     const nextDuration = calculateDuration(nextDeparture, nextArrival);
 
     existingFlight.airline = updates.airline ?? existingFlight.airline;
@@ -205,17 +303,22 @@ export async function PATCH(
     if (updates.fromCode) existingFlight.fromCode = updates.fromCode;
     existingFlight.to = nextTo;
     if (updates.toCode) existingFlight.toCode = updates.toCode;
-    existingFlight.date = updates.date ?? existingFlight.date;
+    existingFlight.scheduleType = nextScheduleType;
+    existingFlight.operatingDays = nextOperatingDays;
+    existingFlight.date = nextDate;
     existingFlight.departureTime = nextDeparture;
     existingFlight.arrivalTime = nextArrival;
     existingFlight.duration = nextDuration;
-    // Price change sirf aage ki nayi bookings pe lagu hoga; purani bookings ka totalPrice nahi badalte
+    // Price aur timing edit sirf flight par hoga; purani bookings ka totalPrice snapshot unchanged rahega
     existingFlight.price = updates.price ?? existingFlight.price;
     existingFlight.seatsTotal = nextSeatsTotal;
-    existingFlight.seatsAvailable = nextSeatsAvailable;
     existingFlight.status = updates.status ?? existingFlight.status ?? "scheduled";
 
     await existingFlight.save();
+
+    const refDate =
+      nextScheduleType === "special" ? (nextDate ?? todayStr) : todayStr;
+    const bookedRef = await getBookedSeatsCount(existingFlight._id, refDate);
 
     return successResponse(
       {
@@ -228,14 +331,20 @@ export async function PATCH(
           fromCode: existingFlight.fromCode,
           to: existingFlight.to,
           toCode: existingFlight.toCode,
-          date: existingFlight.date,
+          scheduleType: existingFlight.scheduleType,
+          operatingDays: existingFlight.operatingDays,
+          date:
+            existingFlight.scheduleType === "special"
+              ? (existingFlight.date ?? null)
+              : null,
+          displayDate: refDate,
           departureTime: existingFlight.departureTime,
           arrivalTime: existingFlight.arrivalTime,
           duration: existingFlight.duration,
           price: existingFlight.price,
           seatsTotal: existingFlight.seatsTotal,
-          bookedSeats,
-          seatsAvailable: existingFlight.seatsAvailable,
+          bookedSeats: bookedRef,
+          seatsAvailable: Math.max(0, existingFlight.seatsTotal - bookedRef),
           status: existingFlight.status,
         },
       },

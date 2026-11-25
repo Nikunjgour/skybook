@@ -70,6 +70,7 @@ export async function GET() {
         ? booking.flightId
         : null;
       const userDoc = isPopulatedUser(booking.userId) ? booking.userId : null;
+      const travelDate = booking.travelDate || flightDoc?.date || "";
 
       return {
         id: booking._id.toString(),
@@ -84,6 +85,7 @@ export async function GET() {
             ? booking.flightId.toString()
             : "",
         passengerName: booking.passengerName,
+        travelDate,
         seats: booking.seats,
         totalPrice: booking.totalPrice,
         bookingCode: booking.bookingCode,
@@ -106,13 +108,20 @@ export async function GET() {
               fromCode: flightDoc.fromCode,
               to: flightDoc.to,
               toCode: flightDoc.toCode,
-              date: flightDoc.date,
+              scheduleType: flightDoc.scheduleType ?? "special",
+              operatingDays: flightDoc.operatingDays ?? [],
+              date:
+                flightDoc.scheduleType === "special"
+                  ? (flightDoc.date ?? null)
+                  : null,
+              displayDate: travelDate,
               departureTime: flightDoc.departureTime,
               arrivalTime: flightDoc.arrivalTime,
               duration: flightDoc.duration,
               price: flightDoc.price,
-              seatsTotal: flightDoc.seatsTotal ?? flightDoc.seatsAvailable,
-              seatsAvailable: flightDoc.seatsAvailable,
+              seatsTotal:
+                flightDoc.seatsTotal ?? flightDoc.seatsAvailable ?? 60,
+              seatsAvailable: flightDoc.seatsAvailable ?? 0,
               status: flightDoc.status ?? "scheduled",
             }
           : null,

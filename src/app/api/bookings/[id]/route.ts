@@ -4,6 +4,7 @@ import { connectDB } from "@/lib/db";
 import BookingModel, { cancelBookingAndRestoreSeats } from "@/models/Booking";
 import { type IFlight } from "@/models/Flight";
 import { getCurrentUser } from "@/lib/auth";
+import { getBookedSeatsCount } from "@/lib/flight-availability";
 import {
   errorResponse,
   handleServerError,
@@ -24,7 +25,7 @@ function isPopulatedFlight(value: unknown): value is IFlight {
   );
 }
 
-// Ye GET handler kisi ek booking ki detail aur uski flight info sirf booking owner ko return karta hai. Input: route param id aur auth cookie. Output: 200 booking object ya 401/403/404 error.
+// Ye GET handler kisi ek booking ki detail (travelDate aur populated flight ke saath) sirf booking owner ko return karta hai. Input: route param id aur auth cookie. Output: 200 booking object ya 401/403/404 error.
 export async function GET(
   _request: NextRequest,
   context: BookingRouteContext
@@ -47,7 +48,6 @@ export async function GET(
       return errorResponse("Booking nahi mili.", 404);
     }
 
-    // Ownership check: har user sirf apni booking hi dekh sake
     if (booking.userId.toString() !== authUser.userId) {
       return errorResponse("Aap kisi aur ki booking nahi dekh sakte.", 403);
     }
@@ -55,6 +55,17 @@ export async function GET(
     const populated = isPopulatedFlight(booking.flightId)
       ? booking.flightId
       : null;
+
+    const travelDate = booking.travelDate || populated?.date || "";
+    let seatsAvailableForDate = 0;
+    if (populated && travelDate) {
+      const total = Math.max(
+        1,
+        populated.seatsTotal ?? populated.seatsAvailable ?? 60
+      );
+      const booked = await getBookedSeatsCount(populated._id, travelDate);
+      seatsAvailableForDate = Math.max(0, total - booked);
+    }
 
     return successResponse(
       {
@@ -67,6 +78,7 @@ export async function GET(
               ? booking.flightId.toString()
               : "",
           passengerName: booking.passengerName,
+          travelDate,
           seats: booking.seats,
           totalPrice: booking.totalPrice,
           bookingCode: booking.bookingCode,
@@ -82,13 +94,20 @@ export async function GET(
                 fromCode: populated.fromCode,
                 to: populated.to,
                 toCode: populated.toCode,
-                date: populated.date,
+                scheduleType: populated.scheduleType ?? "special",
+                operatingDays: populated.operatingDays ?? [],
+                date:
+                  populated.scheduleType === "special"
+                    ? (populated.date ?? null)
+                    : null,
+                displayDate: travelDate,
                 departureTime: populated.departureTime,
                 arrivalTime: populated.arrivalTime,
                 duration: populated.duration,
                 price: populated.price,
-                seatsTotal: populated.seatsTotal ?? populated.seatsAvailable,
-                seatsAvailable: populated.seatsAvailable,
+                seatsTotal:
+                  populated.seatsTotal ?? populated.seatsAvailable ?? 60,
+                seatsAvailable: seatsAvailableForDate,
                 status: populated.status ?? "scheduled",
               }
             : null,
@@ -132,6 +151,7 @@ export async function PATCH(
           userId: cancelledBooking.userId.toString(),
           flightId: cancelledBooking.flightId.toString(),
           passengerName: cancelledBooking.passengerName,
+          travelDate: cancelledBooking.travelDate,
           seats: cancelledBooking.seats,
           totalPrice: cancelledBooking.totalPrice,
           bookingCode: cancelledBooking.bookingCode,

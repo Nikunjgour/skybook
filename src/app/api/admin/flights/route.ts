@@ -2,9 +2,16 @@ import type { NextRequest } from "next/server";
 import { connectDB } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
 import FlightModel from "@/models/Flight";
-import BookingModel from "@/models/Booking";
+import {
+  getBookedSeatsCount,
+  getNextDates,
+} from "@/lib/flight-availability";
 import { adminFlightSchema, getZodErrorMessage } from "@/lib/validations";
-import { POPULAR_CITIES, calculateDuration } from "@/lib/utils";
+import {
+  POPULAR_CITIES,
+  calculateDuration,
+  getTodayDateString,
+} from "@/lib/utils";
 import {
   errorResponse,
   handleServerError,
@@ -46,7 +53,7 @@ function resolveAirlineCode(airline: string, providedCode?: string): string {
   return airline.trim().slice(0, 2).toUpperCase();
 }
 
-// Ye GET handler admin ke liye saari flights search, status filter, pagination aur booked seats count ke saath return karta hai. Input: search, status, page, limit query params. Output: 200 paginated flights + meta.
+// Ye GET handler admin ke liye saari flights search, status filter, scheduleType filter, pagination aur reference date ki seats summary return karta hai. Input: query params. Output: 200 paginated flights + meta.
 export async function GET(request: NextRequest) {
   try {
     const guard = await requireAdmin();
@@ -55,6 +62,7 @@ export async function GET(request: NextRequest) {
     const { searchParams } = request.nextUrl;
     const search = (searchParams.get("search") ?? "").trim();
     const status = (searchParams.get("status") ?? "all").trim();
+    const scheduleType = (searchParams.get("scheduleType") ?? "all").trim();
     const pageRaw = Number(searchParams.get("page") ?? "1");
     const limitRaw = Number(searchParams.get("limit") ?? "10");
 
@@ -86,56 +94,61 @@ export async function GET(request: NextRequest) {
       conditions.push({ status });
     }
 
+    if (scheduleType === "daily" || scheduleType === "special") {
+      conditions.push({ scheduleType });
+    }
+
     const query = conditions.length > 0 ? { $and: conditions } : {};
 
     const [total, flightsDocs] = await Promise.all([
       FlightModel.countDocuments(query),
       FlightModel.find(query)
-        .sort({ date: 1, departureTime: 1 })
+        .sort({ scheduleType: 1, date: 1, departureTime: 1 })
         .skip((page - 1) * limit)
         .limit(limit),
     ]);
 
-    const flightIds = flightsDocs.map((flight) => flight._id);
-    const bookedAgg = await BookingModel.aggregate<{
-      _id: string;
-      bookedSeats: number;
-    }>([
-      { $match: { flightId: { $in: flightIds }, status: "confirmed" } },
-      { $group: { _id: "$flightId", bookedSeats: { $sum: "$seats" } } },
-    ]);
+    const todayStr = getTodayDateString();
 
-    const bookedMap = new Map<string, number>();
-    for (const row of bookedAgg) {
-      bookedMap.set(String(row._id), row.bookedSeats);
-    }
+    const flights = await Promise.all(
+      flightsDocs.map(async (flight) => {
+        const id = flight._id.toString();
+        const seatsTotal = Math.max(
+          1,
+          flight.seatsTotal ?? flight.seatsAvailable ?? 60
+        );
+        const refDate =
+          flight.scheduleType === "special"
+            ? (flight.date ?? todayStr)
+            : (getNextDates(flight, 1, todayStr)[0] ?? todayStr);
+        const bookedSeats = await getBookedSeatsCount(flight._id, refDate);
+        const seatsAvailable = Math.max(0, seatsTotal - bookedSeats);
 
-    const flights = flightsDocs.map((flight) => {
-      const id = flight._id.toString();
-      const bookedSeats = bookedMap.get(id) ?? 0;
-      const seatsTotal =
-        flight.seatsTotal ?? Math.max(flight.seatsAvailable + bookedSeats, 1);
-
-      return {
-        id,
-        airline: flight.airline,
-        airlineCode: flight.airlineCode,
-        flightNumber: flight.flightNumber,
-        from: flight.from,
-        fromCode: flight.fromCode,
-        to: flight.to,
-        toCode: flight.toCode,
-        date: flight.date,
-        departureTime: flight.departureTime,
-        arrivalTime: flight.arrivalTime,
-        duration: flight.duration,
-        price: flight.price,
-        seatsTotal,
-        bookedSeats,
-        seatsAvailable: flight.seatsAvailable,
-        status: flight.status ?? "scheduled",
-      };
-    });
+        return {
+          id,
+          airline: flight.airline,
+          airlineCode: flight.airlineCode,
+          flightNumber: flight.flightNumber,
+          from: flight.from,
+          fromCode: flight.fromCode,
+          to: flight.to,
+          toCode: flight.toCode,
+          scheduleType: flight.scheduleType ?? "special",
+          operatingDays: flight.operatingDays ?? [],
+          date:
+            flight.scheduleType === "special" ? (flight.date ?? null) : null,
+          displayDate: refDate,
+          departureTime: flight.departureTime,
+          arrivalTime: flight.arrivalTime,
+          duration: flight.duration,
+          price: flight.price,
+          seatsTotal,
+          bookedSeats,
+          seatsAvailable,
+          status: flight.status ?? "scheduled",
+        };
+      })
+    );
 
     return successResponse(
       {
@@ -154,7 +167,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-// Ye POST handler admin ke liye nayi flight Zod validation ke baad database me add karta hai. Input: JSON flight details. Output: 201 created flight.
+// Ye POST handler admin ke liye nayi Daily ya Special flight Zod validation ke baad database me add karta hai. Input: JSON flight details. Output: 201 created flight.
 export async function POST(request: NextRequest) {
   try {
     const guard = await requireAdmin();
@@ -178,6 +191,12 @@ export async function POST(request: NextRequest) {
     const fromCode = resolveCityCode(data.from, data.fromCode);
     const toCode = resolveCityCode(data.to, data.toCode);
 
+    const uniqueDays =
+      data.scheduleType === "daily"
+        ? Array.from(new Set(data.operatingDays))
+        : [];
+    const specialDate = data.scheduleType === "special" ? data.date : undefined;
+
     await connectDB();
 
     const createdFlight = await FlightModel.create({
@@ -188,13 +207,14 @@ export async function POST(request: NextRequest) {
       fromCode,
       to: data.to,
       toCode,
-      date: data.date,
+      scheduleType: data.scheduleType,
+      operatingDays: uniqueDays,
+      date: specialDate,
       departureTime: data.departureTime,
       arrivalTime: data.arrivalTime,
       duration,
       price: data.price,
       seatsTotal: data.seatsTotal,
-      seatsAvailable: data.seatsTotal,
       status: data.status ?? "scheduled",
     });
 
@@ -209,14 +229,19 @@ export async function POST(request: NextRequest) {
           fromCode: createdFlight.fromCode,
           to: createdFlight.to,
           toCode: createdFlight.toCode,
-          date: createdFlight.date,
+          scheduleType: createdFlight.scheduleType,
+          operatingDays: createdFlight.operatingDays,
+          date:
+            createdFlight.scheduleType === "special"
+              ? (createdFlight.date ?? null)
+              : null,
           departureTime: createdFlight.departureTime,
           arrivalTime: createdFlight.arrivalTime,
           duration: createdFlight.duration,
           price: createdFlight.price,
           seatsTotal: createdFlight.seatsTotal,
           bookedSeats: 0,
-          seatsAvailable: createdFlight.seatsAvailable,
+          seatsAvailable: createdFlight.seatsTotal,
           status: createdFlight.status,
         },
       },

@@ -1,8 +1,8 @@
-import mongoose from "mongoose";
 import { connectDB } from "@/lib/db";
-import BookingModel, { generateBookingCode } from "@/models/Booking";
-import FlightModel, { type IFlight } from "@/models/Flight";
+import BookingModel from "@/models/Booking";
+import { type IFlight } from "@/models/Flight";
 import { getCurrentUser } from "@/lib/auth";
+import { createDateBookingSafely } from "@/lib/flight-availability";
 import { createBookingSchema, getZodErrorMessage } from "@/lib/validations";
 import {
   errorResponse,
@@ -20,7 +20,7 @@ function isPopulatedFlight(value: unknown): value is IFlight {
   );
 }
 
-// Ye GET handler sirf logged-in user ki apni bookings list return karta hai. Input: auth cookie. Output: 200 user bookings array ya 401 Unauthorized.
+// Ye GET handler sirf logged-in user ki apni bookings list (travelDate ke saath) return karta hai. Input: auth cookie. Output: 200 user bookings array ya 401 Unauthorized.
 export async function GET() {
   try {
     const authUser = await getCurrentUser();
@@ -48,6 +48,7 @@ export async function GET() {
             ? booking.flightId.toString()
             : "",
         passengerName: booking.passengerName,
+        travelDate: booking.travelDate || populated?.date || "",
         seats: booking.seats,
         totalPrice: booking.totalPrice,
         bookingCode: booking.bookingCode,
@@ -63,13 +64,20 @@ export async function GET() {
               fromCode: populated.fromCode,
               to: populated.to,
               toCode: populated.toCode,
-              date: populated.date,
+              scheduleType: populated.scheduleType ?? "special",
+              operatingDays: populated.operatingDays ?? [],
+              date:
+                populated.scheduleType === "special"
+                  ? (populated.date ?? null)
+                  : null,
+              displayDate: booking.travelDate || populated.date || null,
               departureTime: populated.departureTime,
               arrivalTime: populated.arrivalTime,
               duration: populated.duration,
               price: populated.price,
-              seatsTotal: populated.seatsTotal ?? populated.seatsAvailable,
-              seatsAvailable: populated.seatsAvailable,
+              seatsTotal:
+                populated.seatsTotal ?? populated.seatsAvailable ?? 60,
+              seatsAvailable: populated.seatsAvailable ?? 0,
               status: populated.status ?? "scheduled",
             }
           : null,
@@ -82,7 +90,7 @@ export async function GET() {
   }
 }
 
-// Ye POST handler logged-in user ke liye nayi flight booking banata hai, seats atomically kam karta hai aur server par totalPrice calculate karta hai. Input: JSON { flightId, passengerName, seats }. Output: 201 created booking.
+// Ye POST handler logged-in user ke liye travelDate ke basis par seat availability verify karke server-priced booking banata hai. Input: JSON { flightId, passengerName, travelDate, seats }. Output: 201 created booking.
 export async function POST(request: Request) {
   try {
     const authUser = await getCurrentUser();
@@ -102,95 +110,67 @@ export async function POST(request: Request) {
       return errorResponse(getZodErrorMessage(parsed.error), 400);
     }
 
-    const { flightId, passengerName, seats } = parsed.data;
-
-    if (!mongoose.Types.ObjectId.isValid(flightId)) {
-      return errorResponse("Invalid flight ID format.", 400);
-    }
+    const { flightId, passengerName, travelDate, seats } = parsed.data;
 
     await connectDB();
 
-    // Atomic update se race condition ke bina check karte hain ki flight scheduled hai aur enough seats hain
-    const updatedFlight = await FlightModel.findOneAndUpdate(
-      {
-        _id: flightId,
-        status: { $ne: "cancelled" },
-        seatsAvailable: { $gte: seats },
-      },
-      { $inc: { seatsAvailable: -seats } },
-      { returnDocument: "after" }
-    );
+    const result = await createDateBookingSafely({
+      userId: authUser.userId,
+      flightId,
+      passengerName,
+      travelDate,
+      seats,
+    });
 
-    if (!updatedFlight) {
-      const existingFlight = await FlightModel.findById(flightId);
-      if (!existingFlight) {
-        return errorResponse("Flight nahi mili.", 404);
-      }
-      if (existingFlight.status === "cancelled") {
-        return errorResponse("Ye flight cancel ho chuki hai.", 400);
-      }
-      return errorResponse(
-        `Sirf ${existingFlight.seatsAvailable} seats available hain.`,
-        400
-      );
+    if (!result.ok) {
+      return errorResponse(result.error, result.status);
     }
 
-    // Security ke liye totalPrice hamesha server par flight.price * seats se calculate karte hain
-    const totalPrice = updatedFlight.price * seats;
+    const { booking: newBooking, flight: updatedFlight, seatsAvailable } =
+      result;
 
-    try {
-      const newBooking = await BookingModel.create({
-        userId: authUser.userId,
-        flightId: updatedFlight._id,
-        passengerName,
-        seats,
-        totalPrice,
-        bookingCode: generateBookingCode(),
-        status: "confirmed",
-      });
-
-      return successResponse(
-        {
-          booking: {
-            id: newBooking._id.toString(),
-            userId: newBooking.userId.toString(),
-            flightId: newBooking.flightId.toString(),
-            passengerName: newBooking.passengerName,
-            seats: newBooking.seats,
-            totalPrice: newBooking.totalPrice,
-            bookingCode: newBooking.bookingCode,
-            status: newBooking.status,
-            createdAt: newBooking.createdAt.toISOString(),
-            flight: {
-              id: updatedFlight._id.toString(),
-              airline: updatedFlight.airline,
-              airlineCode: updatedFlight.airlineCode,
-              flightNumber: updatedFlight.flightNumber,
-              from: updatedFlight.from,
-              fromCode: updatedFlight.fromCode,
-              to: updatedFlight.to,
-              toCode: updatedFlight.toCode,
-              date: updatedFlight.date,
-              departureTime: updatedFlight.departureTime,
-              arrivalTime: updatedFlight.arrivalTime,
-              duration: updatedFlight.duration,
-              price: updatedFlight.price,
-              seatsTotal:
-                updatedFlight.seatsTotal ?? updatedFlight.seatsAvailable,
-              seatsAvailable: updatedFlight.seatsAvailable,
-              status: updatedFlight.status ?? "scheduled",
-            },
+    return successResponse(
+      {
+        booking: {
+          id: newBooking._id.toString(),
+          userId: newBooking.userId.toString(),
+          flightId: newBooking.flightId.toString(),
+          passengerName: newBooking.passengerName,
+          travelDate: newBooking.travelDate,
+          seats: newBooking.seats,
+          totalPrice: newBooking.totalPrice,
+          bookingCode: newBooking.bookingCode,
+          status: newBooking.status,
+          createdAt: newBooking.createdAt.toISOString(),
+          flight: {
+            id: updatedFlight._id.toString(),
+            airline: updatedFlight.airline,
+            airlineCode: updatedFlight.airlineCode,
+            flightNumber: updatedFlight.flightNumber,
+            from: updatedFlight.from,
+            fromCode: updatedFlight.fromCode,
+            to: updatedFlight.to,
+            toCode: updatedFlight.toCode,
+            scheduleType: updatedFlight.scheduleType ?? "special",
+            operatingDays: updatedFlight.operatingDays ?? [],
+            date:
+              updatedFlight.scheduleType === "special"
+                ? (updatedFlight.date ?? null)
+                : null,
+            displayDate: newBooking.travelDate,
+            departureTime: updatedFlight.departureTime,
+            arrivalTime: updatedFlight.arrivalTime,
+            duration: updatedFlight.duration,
+            price: updatedFlight.price,
+            seatsTotal:
+              updatedFlight.seatsTotal ?? updatedFlight.seatsAvailable ?? 60,
+            seatsAvailable,
+            status: updatedFlight.status ?? "scheduled",
           },
         },
-        201
-      );
-    } catch (createError) {
-      // Agar booking save hone me error aaye to flight ki seats wapas restore karte hain
-      await FlightModel.findByIdAndUpdate(updatedFlight._id, {
-        $inc: { seatsAvailable: seats },
-      });
-      throw createError;
-    }
+      },
+      201
+    );
   } catch (error) {
     return handleServerError(error, "Booking create karne me error aaya.");
   }

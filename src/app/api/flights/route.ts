@@ -3,6 +3,13 @@ import { connectDB } from "@/lib/db";
 import FlightModel from "@/models/Flight";
 import { flightSearchSchema, getZodErrorMessage } from "@/lib/validations";
 import {
+  flightRunsOnDate,
+  getBookedSeatsCount,
+  getBookedSeatsMapForDate,
+  getNextDates,
+} from "@/lib/flight-availability";
+import { getTodayDateString } from "@/lib/utils";
+import {
   errorResponse,
   handleServerError,
   successResponse,
@@ -13,12 +20,11 @@ function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-// Ye GET handler query params (from, to, date, airline, minPrice, maxPrice) ke hisaab se active scheduled flights filter karke return karta hai. Input: NextRequest URL searchParams. Output: 200 matching flights list.
+// Ye GET handler from/to/date ke basis par daily aur special flights filter karke har flight ki date-wise seatsAvailable return karta hai. Input: NextRequest URL searchParams. Output: 200 matching flights list.
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = request.nextUrl;
 
-    // Khali query strings ko undefined me convert karte hain taaki optional Zod validation clean rahe
     const rawParams = {
       from: searchParams.get("from")?.trim() || undefined,
       to: searchParams.get("to")?.trim() || undefined,
@@ -45,7 +51,6 @@ export async function GET(request: NextRequest) {
 
     await connectDB();
 
-    // Cancelled flights ko user search results me nahi dikhate
     const filterConditions: Array<Record<string, unknown>> = [
       { status: { $ne: "cancelled" } },
     ];
@@ -64,10 +69,6 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    if (date) {
-      filterConditions.push({ date });
-    }
-
     if (airline) {
       const airlineRegex = new RegExp(escapeRegex(airline), "i");
       filterConditions.push({ airline: airlineRegex });
@@ -80,32 +81,105 @@ export async function GET(request: NextRequest) {
       filterConditions.push({ price: priceFilter });
     }
 
-    const mongoQuery = { $and: filterConditions };
-
-    const flights = await FlightModel.find(mongoQuery).sort({
+    const allCandidateFlights = await FlightModel.find({
+      $and: filterConditions,
+    }).sort({
+      scheduleType: 1,
       date: 1,
       departureTime: 1,
       price: 1,
     });
 
-    const formattedFlights = flights.map((flight) => ({
-      id: flight._id.toString(),
-      airline: flight.airline,
-      airlineCode: flight.airlineCode,
-      flightNumber: flight.flightNumber,
-      from: flight.from,
-      fromCode: flight.fromCode,
-      to: flight.to,
-      toCode: flight.toCode,
-      date: flight.date,
-      departureTime: flight.departureTime,
-      arrivalTime: flight.arrivalTime,
-      duration: flight.duration,
-      price: flight.price,
-      seatsTotal: flight.seatsTotal ?? flight.seatsAvailable,
-      seatsAvailable: flight.seatsAvailable,
-      status: flight.status ?? "scheduled",
-    }));
+    const todayStr = getTodayDateString();
+
+    if (date) {
+      const matchingFlights = allCandidateFlights.filter((flight) =>
+        flightRunsOnDate(flight, date)
+      );
+      const bookedMap = await getBookedSeatsMapForDate(
+        matchingFlights.map((f) => f._id),
+        date
+      );
+
+      const formattedFlights = matchingFlights.map((flight) => {
+        const id = flight._id.toString();
+        const seatsTotal = Math.max(
+          1,
+          flight.seatsTotal ?? flight.seatsAvailable ?? 60
+        );
+        const booked = bookedMap.get(id) ?? 0;
+        const seatsAvailable = Math.max(0, seatsTotal - booked);
+
+        return {
+          id,
+          airline: flight.airline,
+          airlineCode: flight.airlineCode,
+          flightNumber: flight.flightNumber,
+          from: flight.from,
+          fromCode: flight.fromCode,
+          to: flight.to,
+          toCode: flight.toCode,
+          scheduleType: flight.scheduleType ?? "special",
+          operatingDays: flight.operatingDays ?? [],
+          date: flight.scheduleType === "special" ? (flight.date ?? null) : null,
+          displayDate: date,
+          departureTime: flight.departureTime,
+          arrivalTime: flight.arrivalTime,
+          duration: flight.duration,
+          price: flight.price,
+          seatsTotal,
+          seatsAvailable,
+          status: flight.status ?? "scheduled",
+        };
+      });
+
+      return successResponse({ flights: formattedFlights }, 200);
+    }
+
+    // Agar search me date na di ho to aane wali special flights aur active daily flights dikhate hain
+    const upcomingFlights = allCandidateFlights.filter((flight) => {
+      if (flight.scheduleType === "special") {
+        return Boolean(flight.date && flight.date >= todayStr);
+      }
+      return Array.isArray(flight.operatingDays) && flight.operatingDays.length > 0;
+    });
+
+    const formattedFlights = await Promise.all(
+      upcomingFlights.map(async (flight) => {
+        const id = flight._id.toString();
+        const seatsTotal = Math.max(
+          1,
+          flight.seatsTotal ?? flight.seatsAvailable ?? 60
+        );
+        const nextDates = getNextDates(flight, 1, todayStr);
+        const referenceDate =
+          nextDates[0] ?? flight.date ?? todayStr;
+        const booked = await getBookedSeatsCount(flight._id, referenceDate);
+        const seatsAvailable = Math.max(0, seatsTotal - booked);
+
+        return {
+          id,
+          airline: flight.airline,
+          airlineCode: flight.airlineCode,
+          flightNumber: flight.flightNumber,
+          from: flight.from,
+          fromCode: flight.fromCode,
+          to: flight.to,
+          toCode: flight.toCode,
+          scheduleType: flight.scheduleType ?? "special",
+          operatingDays: flight.operatingDays ?? [],
+          date: flight.scheduleType === "special" ? (flight.date ?? null) : null,
+          displayDate: referenceDate,
+          departureTime: flight.departureTime,
+          arrivalTime: flight.arrivalTime,
+          duration: flight.duration,
+          price: flight.price,
+          seatsTotal,
+          seatsAvailable,
+          status: flight.status ?? "scheduled",
+        };
+      })
+    );
 
     return successResponse({ flights: formattedFlights }, 200);
   } catch (error) {

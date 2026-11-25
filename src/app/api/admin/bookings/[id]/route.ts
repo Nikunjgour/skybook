@@ -12,7 +12,7 @@ interface AdminBookingRouteContext {
   params: Promise<{ id: string }>;
 }
 
-// Ye PATCH handler shared cancelBookingAndRestoreSeats helper reuse karke kisi bhi user ki booking cancel karta hai aur seats wapas add karta hai. Input: route param id. Output: 200 updated booking.
+// Ye PATCH handler shared cancelBookingAndRestoreSeats helper reuse karke kisi bhi user ki booking cancel karta hai. Input: route param id. Output: 200 updated booking.
 export async function PATCH(
   _request: NextRequest,
   context: AdminBookingRouteContext
@@ -41,6 +41,7 @@ export async function PATCH(
           userId: cancelledBooking.userId.toString(),
           flightId: cancelledBooking.flightId.toString(),
           passengerName: cancelledBooking.passengerName,
+          travelDate: cancelledBooking.travelDate,
           seats: cancelledBooking.seats,
           totalPrice: cancelledBooking.totalPrice,
           bookingCode: cancelledBooking.bookingCode,
