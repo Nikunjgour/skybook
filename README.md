@@ -8,7 +8,21 @@
 - **Flight Search & Filters:** Origin, destination, date (past dates blocked), aur travelers ke basis par flight search; price, airline, departure time slots, aur duration/price/departure sorting.
 - **Instant Seat Booking:** Live seat availability check, server-side `totalPrice` calculation, atomic seat decrement, aur unique booking code (`SKY` + 6 characters).
 - **My Bookings & E-Ticket:** User-scoped bookings dashboard (`Confirmed` / `Cancelled` tabs), confirmation dialog ke saath booking cancellation (seats automatically restore hoti hain), aur printable boarding-pass style E-Ticket view.
-- **Route Protection:** Middleware aur client auth guards unauthenticated users ko `/bookings` routes se `/login` par redirect karte hain.
+- **Route Protection:** Middleware aur client auth guards unauthenticated users ko `/bookings` routes se `/login` par aur non-admin users ko `/admin` se `/` par redirect karte hain.
+- **Admin Panel (`/admin`):**
+  - Dashboard stats (total users, flights, bookings, booking value, today's bookings)
+  - Flight CRUD (add, edit schedule/price/seats/status, delete guard if confirmed bookings exist)
+  - Seat occupancy & cabin seat map + flight-specific bookings view (`/admin/flights/[id]`)
+  - Bookings management (filter/search, admin booking for any active user, cancel & restore seats)
+  - User management (search, role toggle, block/unblock, user delete with booking cleanup, self/last-admin protection)
+
+## Admin Setup & Credentials
+
+`npm run seed` chalaane par `.env.local` ke `ADMIN_EMAIL` aur `ADMIN_PASSWORD` se pehla Admin account automatically database me create/update ho jata hai:
+
+- **Default Seed Admin Email:** `admin@skybook.in`
+- **Default Seed Admin Password:** `Admin@123456`
+- **Admin URL:** `http://localhost:3000/admin` (login karne ke baad Navbar me **Admin Panel** link dikhta hai)
 
 ## Tech Stack
 
@@ -68,6 +82,8 @@ scripts/
    ```env
    MONGODB_URI=mongodb://127.0.0.1:27017/skybook
    JWT_SECRET=apna_32_plus_char_ka_random_secret
+   ADMIN_EMAIL=admin@skybook.in
+   ADMIN_PASSWORD=Admin@123456
    ```
    *(Template ke liye `.env.example` dekhein.)*
 

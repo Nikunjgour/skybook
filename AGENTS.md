@@ -24,8 +24,9 @@ Work happens in 3 phases. **Only do the current phase.** Do not jump ahead.
 1. **Phase 1 – UI:** All pages and components with Tailwind, using dummy/mock data in `src/lib/mock-data.ts`. No database, no real API calls.
 2. **Phase 2 – Database + Server:** MongoDB connection, Mongoose models, API route handlers, authentication, seed script.
 3. **Phase 3 – Integration:** Replace mock data with real API calls, protect routes, test the full flow, fix bugs.
+4. **Phase 4 – Admin Panel:** Role-based access (`role`, `isBlocked`), `requireAdmin()` DB guard, admin dashboard stats, flights CRUD + seat map, admin bookings & user management.
 
-Current phase: **All phases completed**.
+Current phase: **Phase 4 (Admin Panel) completed — All phases completed**.
 
 ## Pages / Routes
 
