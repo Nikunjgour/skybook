@@ -9,7 +9,7 @@ interface SeatMapProps {
 
 const SEAT_COLUMNS = ["A", "B", "C", "D", "E", "F"];
 
-// Ye SeatMap component flight ki total, booked aur available seats ko occupancy bar aur visual cabin grid me dikhata hai. Input: seatsTotal, bookedSeats, seatsAvailable. Output: seat map Card JSX.
+// Ye SeatMap component flight ki total, booked aur available seats ko occupancy bar aur visual seat grid me dikhata hai. Input: seatsTotal, bookedSeats, seatsAvailable. Output: seat map Card JSX.
 export function SeatMap({
   seatsTotal,
   bookedSeats,
@@ -25,7 +25,7 @@ export function SeatMap({
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="text-lg font-bold text-slate-900">
-            Seat Occupancy &amp; Cabin Map
+            Seat Occupancy &amp; Seat Map
           </h2>
           <p className="text-xs text-slate-500">
             Visual distribution of booked vs available seats

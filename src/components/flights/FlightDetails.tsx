@@ -41,7 +41,7 @@ export function FlightDetails({ flight }: FlightDetailsProps) {
                 {flight.airline} · {flight.flightNumber}
               </h1>
               <p className="text-sm text-slate-500">
-                Economy Class · Non-stop flight
+                Non-stop flight
               </p>
             </div>
           </div>
@@ -118,7 +118,7 @@ export function FlightDetails({ flight }: FlightDetailsProps) {
             />
             <div>
               <p className="text-sm font-semibold text-slate-900">
-                7 kg Cabin Bag
+                7 kg Hand Bag
               </p>
               <p className="text-xs text-slate-500">1 carry-on per adult</p>
             </div>

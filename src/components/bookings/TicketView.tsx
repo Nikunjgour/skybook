@@ -105,7 +105,7 @@ export function TicketView({ booking, flight }: TicketViewProps) {
                 <span className="h-2 w-2 rounded-full bg-sky-600" />
               </div>
               <span className="text-xs font-medium text-emerald-600">
-                Non-stop · Economy
+                Non-stop
               </span>
             </div>
 
