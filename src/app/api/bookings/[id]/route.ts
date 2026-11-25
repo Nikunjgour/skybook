@@ -133,7 +133,7 @@ export async function PATCH(
     const cancelledBooking = await BookingModel.findOneAndUpdate(
       { _id: id, userId: authUser.userId, status: "confirmed" },
       { $set: { status: "cancelled" } },
-      { new: true }
+      { returnDocument: "after" }
     );
 
     if (!cancelledBooking) {

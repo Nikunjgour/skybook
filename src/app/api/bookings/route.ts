@@ -110,7 +110,7 @@ export async function POST(request: Request) {
     const updatedFlight = await FlightModel.findOneAndUpdate(
       { _id: flightId, seatsAvailable: { $gte: seats } },
       { $inc: { seatsAvailable: -seats } },
-      { new: true }
+      { returnDocument: "after" }
     );
 
     if (!updatedFlight) {
