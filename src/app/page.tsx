@@ -7,13 +7,12 @@ import {
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
-import { POPULAR_DESTINATIONS } from "@/lib/mock-data";
-import { formatPrice } from "@/lib/utils";
+import { POPULAR_DESTINATIONS, formatPrice } from "@/lib/utils";
 import { SearchForm } from "@/components/flights/SearchForm";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 
-// Ye Home page hero section, flight search form aur popular destination cards dikhata hai
+// Ye HomePage server component hero banner, overlapping search form aur popular destination cards dikhata hai. Input: koi nahi. Output: Home page JSX.
 export default function HomePage() {
   return (
     <div>
@@ -50,9 +49,9 @@ export default function HomePage() {
               <PlaneTakeoff className="h-5 w-5" aria-hidden="true" />
             </div>
             <div>
-              <p className="text-sm font-bold text-slate-900">18+ Daily Routes</p>
+              <p className="text-sm font-bold text-slate-900">16+ Key Routes</p>
               <p className="text-xs text-slate-500">
-                Top domestic &amp; international hubs
+                Top Indian metro &amp; leisure hubs
               </p>
             </div>
           </Card>
@@ -111,7 +110,7 @@ export default function HomePage() {
             <Link
               key={dest.code}
               href={`/flights?from=${encodeURIComponent(dest.fromCity)}&to=${encodeURIComponent(dest.city)}`}
-              className="group block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded-2xl"
+              className="group block rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
             >
               <Card hoverable padding="md" className="h-full">
                 <div className="flex items-start justify-between gap-3">
@@ -121,7 +120,7 @@ export default function HomePage() {
                         className="h-4 w-4 text-sky-600"
                         aria-hidden="true"
                       />
-                      <h3 className="text-lg font-bold text-slate-900 group-hover:text-sky-600 transition-colors">
+                      <h3 className="text-lg font-bold text-slate-900 transition-colors group-hover:text-sky-600">
                         {dest.city}
                       </h3>
                     </div>

@@ -1,27 +1,23 @@
-import { Suspense } from "react";
+"use client";
+
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Plane, RotateCcw } from "lucide-react";
-import type { TimeSlot } from "@/types";
-import { MOCK_FLIGHTS } from "@/lib/mock-data";
-import { formatDate, getTimeSlot } from "@/lib/utils";
+import { useSearchParams } from "next/navigation";
+import { AlertCircle, Plane, RefreshCw, RotateCcw } from "lucide-react";
+import type { Flight, TimeSlot } from "@/types";
+import { ApiError, searchFlightsApi } from "@/lib/api-client";
+import {
+  calculateDurationMinutes,
+  formatDate,
+  getTimeSlot,
+} from "@/lib/utils";
 import { SearchForm } from "@/components/flights/SearchForm";
 import { FlightCard } from "@/components/flights/FlightCard";
 import { FlightFilters } from "@/components/flights/FlightFilters";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Card } from "@/components/ui/Card";
+import { Button } from "@/components/ui/Button";
 import { Spinner } from "@/components/ui/Spinner";
-
-interface FlightsPageProps {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}
-
-// Ye helper query parameter ko single string me safely convert karta hai
-function getParam(
-  value: string | string[] | undefined
-): string {
-  if (Array.isArray(value)) return value[0] ?? "";
-  return value ?? "";
-}
 
 const VALID_TIME_SLOTS: TimeSlot[] = [
   "morning",
@@ -30,82 +26,157 @@ const VALID_TIME_SLOTS: TimeSlot[] = [
   "night",
 ];
 
-// Ye FlightsPage server component search query aur filters ke hisaab se matching flights dikhata hai
-export default async function FlightsPage({ searchParams }: FlightsPageProps) {
-  const params = await searchParams;
+// Ye component loading state ke dauran 3 animated flight skeleton cards dikhata hai. Input: koi nahi. Output: skeleton list JSX.
+function FlightsLoadingSkeleton() {
+  return (
+    <div className="space-y-4" aria-label="Loading flights">
+      {[1, 2, 3].map((item) => (
+        <Card key={item} padding="md" className="animate-pulse">
+          <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex items-center gap-3.5 lg:w-44">
+              <div className="h-11 w-11 rounded-xl bg-slate-200" />
+              <div className="space-y-2">
+                <div className="h-4 w-24 rounded bg-slate-200" />
+                <div className="h-3 w-16 rounded bg-slate-100" />
+              </div>
+            </div>
+            <div className="grid flex-1 grid-cols-3 gap-4">
+              <div className="space-y-2">
+                <div className="h-5 w-16 rounded bg-slate-200" />
+                <div className="h-3 w-20 rounded bg-slate-100" />
+              </div>
+              <div className="h-5 rounded bg-slate-100" />
+              <div className="space-y-2 text-right">
+                <div className="ml-auto h-5 w-16 rounded bg-slate-200" />
+                <div className="ml-auto h-3 w-20 rounded bg-slate-100" />
+              </div>
+            </div>
+            <div className="flex items-center justify-between gap-4 lg:w-56">
+              <div className="h-6 w-20 rounded bg-slate-200" />
+              <div className="h-10 w-20 rounded-xl bg-slate-200" />
+            </div>
+          </div>
+        </Card>
+      ))}
+    </div>
+  );
+}
 
-  const from = getParam(params.from).trim();
-  const to = getParam(params.to).trim();
-  const date = getParam(params.date).trim();
-  const passengersRaw = Number(getParam(params.passengers));
+// Ye inner component /api/flights se real flights fetch karke filters aur sorting apply karta hai. Input: URL searchParams. Output: flights search page JSX.
+function FlightsPageContent() {
+  const searchParams = useSearchParams();
+
+  const from = (searchParams.get("from") ?? "").trim();
+  const to = (searchParams.get("to") ?? "").trim();
+  const date = (searchParams.get("date") ?? "").trim();
+  const passengersRaw = Number(searchParams.get("passengers") ?? "1");
   const passengers =
     Number.isFinite(passengersRaw) && passengersRaw >= 1
-      ? Math.min(6, Math.floor(passengersRaw))
+      ? Math.min(9, Math.floor(passengersRaw))
       : 1;
 
-  const airlinesParam = getParam(params.airlines);
-  const selectedAirlines = airlinesParam
-    ? airlinesParam.split(",").filter(Boolean)
-    : [];
-
-  const timeSlotsParam = getParam(params.timeSlots);
-  const selectedTimeSlots = timeSlotsParam
-    ? (timeSlotsParam
-        .split(",")
-        .filter((item): item is TimeSlot =>
-          VALID_TIME_SLOTS.includes(item as TimeSlot)
-        ))
-    : [];
-
-  const maxAvailablePrice = Math.max(
-    ...MOCK_FLIGHTS.map((flight) => flight.price)
+  const airlinesParam = searchParams.get("airlines") ?? "";
+  const selectedAirlines = useMemo(
+    () => (airlinesParam ? airlinesParam.split(",").filter(Boolean) : []),
+    [airlinesParam]
   );
-  const maxPriceParam = Number(getParam(params.maxPrice));
+
+  const timeSlotsParam = searchParams.get("timeSlots") ?? "";
+  const selectedTimeSlots = useMemo(
+    () =>
+      timeSlotsParam
+        ? timeSlotsParam
+            .split(",")
+            .filter((item): item is TimeSlot =>
+              VALID_TIME_SLOTS.includes(item as TimeSlot)
+            )
+        : [],
+    [timeSlotsParam]
+  );
+
+  const maxPriceRaw = Number(searchParams.get("maxPrice") ?? "0");
+  const selectedSort = searchParams.get("sort") || "price-asc";
+
+  const [flights, setFlights] = useState<Flight[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  // Ye function /api/flights endpoint se matching flights fetch karta hai. Input: from, to, date. Output: Promise<void>.
+  const fetchFlights = useCallback(async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const data = await searchFlightsApi({
+        from: from || undefined,
+        to: to || undefined,
+        date: date || undefined,
+      });
+      setFlights(data.flights);
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setError(err.message);
+      } else {
+        setError("Flights load karne me network error aaya.");
+      }
+    } finally {
+      setIsLoading(false);
+    }
+  }, [from, to, date]);
+
+  useEffect(() => {
+    void fetchFlights();
+  }, [fetchFlights]);
+
+  const maxAvailablePrice = useMemo(() => {
+    if (flights.length === 0) return 15000;
+    return Math.max(3000, ...flights.map((flight) => flight.price));
+  }, [flights]);
+
   const selectedMaxPrice =
-    Number.isFinite(maxPriceParam) && maxPriceParam > 0
-      ? Math.min(maxAvailablePrice, maxPriceParam)
+    Number.isFinite(maxPriceRaw) && maxPriceRaw > 0
+      ? Math.min(maxAvailablePrice, maxPriceRaw)
       : maxAvailablePrice;
 
-  const selectedSort = getParam(params.sort) || "price-asc";
+  const availableAirlines = useMemo(
+    () => Array.from(new Set(flights.map((flight) => flight.airline))).sort(),
+    [flights]
+  );
 
-  // Pehle route, date aur seats ke basis par base flights filter karte hain
-  const routeFlights = MOCK_FLIGHTS.filter((flight) => {
-    const matchesFrom =
-      !from ||
-      flight.from.toLowerCase().includes(from.toLowerCase()) ||
-      flight.fromCode.toLowerCase() === from.toLowerCase();
-    const matchesTo =
-      !to ||
-      flight.to.toLowerCase().includes(to.toLowerCase()) ||
-      flight.toCode.toLowerCase() === to.toLowerCase();
-    const matchesDate = !date || flight.date === date;
-    const matchesSeats = flight.seatsAvailable >= passengers;
-    return matchesFrom && matchesTo && matchesDate && matchesSeats;
-  });
-
-  const availableAirlines = Array.from(
-    new Set(MOCK_FLIGHTS.map((flight) => flight.airline))
-  ).sort();
-
-  // Ab sidebar filters (airline, price, time slot) aur sorting apply karte hain
-  const filteredFlights = routeFlights
-    .filter((flight) => {
-      const matchesAirline =
-        selectedAirlines.length === 0 ||
-        selectedAirlines.includes(flight.airline);
-      const matchesPrice = flight.price <= selectedMaxPrice;
-      const matchesTime =
-        selectedTimeSlots.length === 0 ||
-        selectedTimeSlots.includes(getTimeSlot(flight.departureTime));
-      return matchesAirline && matchesPrice && matchesTime;
-    })
-    .sort((a, b) => {
-      if (selectedSort === "price-desc") return b.price - a.price;
-      if (selectedSort === "time-asc") {
-        return a.departureTime.localeCompare(b.departureTime);
-      }
-      return a.price - b.price;
-    });
+  // Fetched flights par passenger count, airline, maxPrice, time slot aur sorting apply karte hain
+  const filteredFlights = useMemo(() => {
+    return flights
+      .filter((flight) => {
+        const matchesSeats = flight.seatsAvailable >= passengers;
+        const matchesAirline =
+          selectedAirlines.length === 0 ||
+          selectedAirlines.includes(flight.airline);
+        const matchesPrice = flight.price <= selectedMaxPrice;
+        const matchesTime =
+          selectedTimeSlots.length === 0 ||
+          selectedTimeSlots.includes(getTimeSlot(flight.departureTime));
+        return matchesSeats && matchesAirline && matchesPrice && matchesTime;
+      })
+      .sort((a, b) => {
+        if (selectedSort === "price-desc") return b.price - a.price;
+        if (selectedSort === "duration-asc") {
+          return (
+            calculateDurationMinutes(a.departureTime, a.arrivalTime) -
+            calculateDurationMinutes(b.departureTime, b.arrivalTime)
+          );
+        }
+        if (selectedSort === "time-asc") {
+          return a.departureTime.localeCompare(b.departureTime);
+        }
+        return a.price - b.price;
+      });
+  }, [
+    flights,
+    passengers,
+    selectedAirlines,
+    selectedMaxPrice,
+    selectedTimeSlots,
+    selectedSort,
+  ]);
 
   const routeLabel =
     from || to
@@ -116,6 +187,7 @@ export default async function FlightsPage({ searchParams }: FlightsPageProps) {
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
       <div className="mb-6">
         <SearchForm
+          key={`${from}-${to}-${date}-${passengers}`}
           initialFrom={from}
           initialTo={to}
           initialDate={date}
@@ -134,38 +206,50 @@ export default async function FlightsPage({ searchParams }: FlightsPageProps) {
             {passengers} {passengers === 1 ? "Passenger" : "Passengers"}
           </p>
         </div>
-        <p className="text-sm font-semibold text-sky-700">
-          {filteredFlights.length}{" "}
-          {filteredFlights.length === 1 ? "flight found" : "flights found"}
-        </p>
+        {!isLoading && !error && (
+          <p className="text-sm font-semibold text-sky-700">
+            {filteredFlights.length}{" "}
+            {filteredFlights.length === 1 ? "flight found" : "flights found"}
+          </p>
+        )}
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <aside className="lg:col-span-3">
-          <Suspense
-            fallback={
-              <Card padding="md" className="flex justify-center py-8">
-                <Spinner label="Loading filters" />
-              </Card>
-            }
-          >
-            <FlightFilters
-              availableAirlines={availableAirlines}
-              maxAvailablePrice={maxAvailablePrice}
-              selectedAirlines={selectedAirlines}
-              selectedTimeSlots={selectedTimeSlots}
-              selectedMaxPrice={selectedMaxPrice}
-              selectedSort={selectedSort}
-            />
-          </Suspense>
+          <FlightFilters
+            availableAirlines={availableAirlines}
+            maxAvailablePrice={maxAvailablePrice}
+            selectedAirlines={selectedAirlines}
+            selectedTimeSlots={selectedTimeSlots}
+            selectedMaxPrice={selectedMaxPrice}
+            selectedSort={selectedSort}
+          />
         </aside>
 
         <section className="space-y-4 lg:col-span-9" aria-label="Flight results">
-          {filteredFlights.length === 0 ? (
+          {isLoading ? (
+            <FlightsLoadingSkeleton />
+          ) : error ? (
+            <Card padding="lg" className="text-center">
+              <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-50 text-rose-600">
+                <AlertCircle className="h-6 w-6" aria-hidden="true" />
+              </div>
+              <h2 className="text-lg font-bold text-slate-900">
+                Flights load nahi ho sakin
+              </h2>
+              <p className="mt-1 text-sm text-slate-500">{error}</p>
+              <div className="mt-5">
+                <Button variant="primary" size="sm" onClick={fetchFlights}>
+                  <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                  Retry
+                </Button>
+              </div>
+            </Card>
+          ) : filteredFlights.length === 0 ? (
             <EmptyState
               icon={<Plane className="h-7 w-7" aria-hidden="true" />}
-              title="No matching flights found"
-              description="Try adjusting your search cities, removing the date filter, or resetting your airline and price filters."
+              title="Koi flight nahi mili"
+              description="Apne route, date ya filters ko thoda adjust karke dekhein taaki available flights dikh sakein."
               action={
                 <Link
                   href="/flights"
@@ -188,5 +272,20 @@ export default async function FlightsPage({ searchParams }: FlightsPageProps) {
         </section>
       </div>
     </div>
+  );
+}
+
+// Ye FlightsPage component FlightsPageContent ko Suspense boundary ke andar wrap karta hai. Input: koi nahi. Output: Flights page JSX.
+export default function FlightsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="mx-auto flex max-w-6xl justify-center px-4 py-16">
+          <Spinner size="lg" label="Loading flights" />
+        </div>
+      }
+    >
+      <FlightsPageContent />
+    </Suspense>
   );
 }

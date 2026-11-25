@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { SlidersHorizontal, RotateCcw } from "lucide-react";
+import { RotateCcw, SlidersHorizontal } from "lucide-react";
 import type { TimeSlot } from "@/types";
 import { formatPrice } from "@/lib/utils";
 import { Card } from "@/components/ui/Card";
@@ -24,7 +24,7 @@ const TIME_SLOT_OPTIONS: Array<{ value: TimeSlot; label: string; range: string }
   { value: "night", label: "Night", range: "21:00 – 05:00" },
 ];
 
-// Ye FlightFilters component price, airline, time slot aur sort filters ko URL query me sync karta hai
+// Ye FlightFilters component price, airline, time slot aur sorting (price, duration, departure) URL query me sync karta hai. Input: FlightFiltersProps. Output: filter sidebar JSX.
 export function FlightFilters({
   availableAirlines,
   maxAvailablePrice,
@@ -38,7 +38,9 @@ export function FlightFilters({
   const [isPending, startTransition] = useTransition();
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  // Ye helper filter parameters update karke URL navigate karta hai
+  const safeSliderMax = Math.max(3000, maxAvailablePrice);
+
+  // Ye helper filter parameters update karke URL query replace karta hai. Input: partial filter updates. Output: void.
   function updateFilters(updates: {
     airlines?: string[];
     timeSlots?: TimeSlot[];
@@ -64,7 +66,7 @@ export function FlightFilters({
     }
 
     if (updates.maxPrice !== undefined) {
-      if (updates.maxPrice !== null && updates.maxPrice < maxAvailablePrice) {
+      if (updates.maxPrice !== null && updates.maxPrice < safeSliderMax) {
         params.set("maxPrice", String(updates.maxPrice));
       } else {
         params.delete("maxPrice");
@@ -87,7 +89,7 @@ export function FlightFilters({
     });
   }
 
-  // Ye function airline checkbox toggle karta hai
+  // Ye function airline filter checkbox toggle karta hai. Input: airline name string. Output: void.
   function toggleAirline(airline: string) {
     const next = selectedAirlines.includes(airline)
       ? selectedAirlines.filter((item) => item !== airline)
@@ -95,7 +97,7 @@ export function FlightFilters({
     updateFilters({ airlines: next });
   }
 
-  // Ye function departure time slot checkbox toggle karta hai
+  // Ye function departure time slot checkbox toggle karta hai. Input: TimeSlot string. Output: void.
   function toggleTimeSlot(slot: TimeSlot) {
     const next = selectedTimeSlots.includes(slot)
       ? selectedTimeSlots.filter((item) => item !== slot)
@@ -103,7 +105,7 @@ export function FlightFilters({
     updateFilters({ timeSlots: next });
   }
 
-  // Ye function saare active filters reset karta hai
+  // Ye function saare active filters ko default par reset karta hai. Input: koi nahi. Output: void.
   function handleReset() {
     updateFilters({
       airlines: [],
@@ -116,7 +118,7 @@ export function FlightFilters({
   const hasActiveFilters =
     selectedAirlines.length > 0 ||
     selectedTimeSlots.length > 0 ||
-    selectedMaxPrice < maxAvailablePrice ||
+    selectedMaxPrice < safeSliderMax ||
     selectedSort !== "price-asc";
 
   return (
@@ -126,7 +128,7 @@ export function FlightFilters({
           type="button"
           onClick={() => setMobileOpen((prev) => !prev)}
           aria-expanded={mobileOpen}
-          className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm"
+          className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm cursor-pointer"
         >
           <SlidersHorizontal className="h-4 w-4 text-sky-600" aria-hidden="true" />
           {mobileOpen ? "Hide Filters" : "Filter Flights"}
@@ -134,10 +136,7 @@ export function FlightFilters({
         {isPending && <Spinner size="sm" label="Updating filters" />}
       </div>
 
-      <Card
-        padding="md"
-        className={mobileOpen ? "block" : "hidden lg:block"}
-      >
+      <Card padding="md" className={mobileOpen ? "block" : "hidden lg:block"}>
         <div className="flex items-center justify-between border-b border-slate-100 pb-4">
           <div className="flex items-center gap-2">
             <SlidersHorizontal
@@ -151,7 +150,7 @@ export function FlightFilters({
             <button
               type="button"
               onClick={handleReset}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-sky-600 hover:text-sky-700"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-sky-600 hover:text-sky-700 cursor-pointer"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               Reset
@@ -175,6 +174,7 @@ export function FlightFilters({
             >
               <option value="price-asc">Price: Low to High</option>
               <option value="price-desc">Price: High to Low</option>
+              <option value="duration-asc">Duration: Shortest First</option>
               <option value="time-asc">Departure: Earliest First</option>
             </select>
           </div>
@@ -195,17 +195,17 @@ export function FlightFilters({
               id="max-price-range"
               type="range"
               min={3000}
-              max={maxAvailablePrice}
+              max={safeSliderMax}
               step={250}
-              value={selectedMaxPrice}
+              value={Math.min(safeSliderMax, selectedMaxPrice)}
               onChange={(e) =>
                 updateFilters({ maxPrice: Number(e.target.value) })
               }
-              className="mt-3 w-full accent-sky-600 cursor-pointer"
+              className="mt-3 w-full cursor-pointer accent-sky-600"
             />
             <div className="mt-1 flex justify-between text-[11px] text-slate-400">
               <span>{formatPrice(3000)}</span>
-              <span>{formatPrice(maxAvailablePrice)}</span>
+              <span>{formatPrice(safeSliderMax)}</span>
             </div>
           </div>
 
@@ -213,25 +213,29 @@ export function FlightFilters({
             <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
               Airlines
             </p>
-            <div className="mt-2.5 space-y-2">
-              {availableAirlines.map((airline) => {
-                const checked = selectedAirlines.includes(airline);
-                return (
-                  <label
-                    key={airline}
-                    className="flex cursor-pointer items-center gap-2.5 rounded-lg py-1 text-sm text-slate-700 hover:text-slate-900"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={() => toggleAirline(airline)}
-                      className="h-4 w-4 rounded border-slate-300 text-sky-600 accent-sky-600 focus:ring-sky-500"
-                    />
-                    <span className="font-medium">{airline}</span>
-                  </label>
-                );
-              })}
-            </div>
+            {availableAirlines.length === 0 ? (
+              <p className="mt-2 text-xs text-slate-400">No airlines loaded</p>
+            ) : (
+              <div className="mt-2.5 space-y-2">
+                {availableAirlines.map((airline) => {
+                  const checked = selectedAirlines.includes(airline);
+                  return (
+                    <label
+                      key={airline}
+                      className="flex cursor-pointer items-center gap-2.5 rounded-lg py-1 text-sm text-slate-700 hover:text-slate-900"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleAirline(airline)}
+                        className="h-4 w-4 rounded border-slate-300 text-sky-600 accent-sky-600 focus:ring-sky-500"
+                      />
+                      <span className="font-medium">{airline}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           <div>

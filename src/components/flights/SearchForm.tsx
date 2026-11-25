@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeftRight,
@@ -9,9 +9,8 @@ import {
   Search,
   Users,
 } from "lucide-react";
-import { POPULAR_CITIES } from "@/lib/mock-data";
+import { POPULAR_CITIES, cn, getTodayDateString } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
-import { cn } from "@/lib/utils";
 
 interface SearchFormProps {
   initialFrom?: string;
@@ -21,7 +20,7 @@ interface SearchFormProps {
   compact?: boolean;
 }
 
-// Ye SearchForm component responsive grid me origin, destination, date aur passengers ke saath flight search handle karta hai
+// Ye SearchForm component responsive grid me origin, destination, date (no past dates) aur passengers ke saath /flights par search karta hai. Input: SearchFormProps. Output: search form JSX.
 export function SearchForm({
   initialFrom = "",
   initialTo = "",
@@ -34,17 +33,23 @@ export function SearchForm({
   const [to, setTo] = useState(initialTo);
   const [date, setDate] = useState(initialDate);
   const [passengers, setPassengers] = useState(initialPassengers);
+  const [minDate, setMinDate] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Ye function From aur To cities ko aapas me swap karta hai
+  // Hydration mismatch se bachne ke liye aaj ki minDate sirf client mount par set karte hain
+  useEffect(() => {
+    setMinDate(getTodayDateString());
+  }, []);
+
+  // Ye function From aur To cities ko aapas me swap karta hai. Input: koi nahi. Output: void.
   function handleSwapCities() {
     setFrom(to);
     setTo(from);
     setError(null);
   }
 
-  // Ye function form validate karke user ko /flights search results page par bhejta hai
+  // Ye function cities aur past date validate karke user ko /flights search results page par redirect karta hai. Input: FormEvent. Output: void.
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmedFrom = from.trim();
@@ -55,7 +60,13 @@ export function SearchForm({
       trimmedTo &&
       trimmedFrom.toLowerCase() === trimmedTo.toLowerCase()
     ) {
-      setError("Origin and destination cannot be the same city.");
+      setError("Origin aur destination ek hi city nahi ho sakte.");
+      return;
+    }
+
+    const today = minDate || getTodayDateString();
+    if (date && date < today) {
+      setError("Past date ke liye flight search nahi kar sakte.");
       return;
     }
 
@@ -70,8 +81,7 @@ export function SearchForm({
 
     const query = params.toString();
     router.push(query ? `/flights?${query}` : "/flights");
-    // Client navigation ke baad button state reset karne ke liye
-    setTimeout(() => setIsSubmitting(false), 400);
+    setTimeout(() => setIsSubmitting(false), 350);
   }
 
   return (
@@ -174,8 +184,12 @@ export function SearchForm({
             <input
               id="search-date"
               type="date"
+              min={minDate || undefined}
               value={date}
-              onChange={(e) => setDate(e.target.value)}
+              onChange={(e) => {
+                setDate(e.target.value);
+                if (error) setError(null);
+              }}
               className="h-full w-full min-w-0 bg-transparent text-sm font-medium text-slate-900 focus:outline-none"
             />
           </div>
