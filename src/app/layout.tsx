@@ -21,6 +21,7 @@ export const metadata: Metadata = {
 };
 
 // Ye RootLayout poore app ko Navbar, main content aur Footer ke saath wrap karta hai
+// suppressHydrationWarning browser extensions (jaise ColorZilla) ke extra attributes se aane wali warning rokta hai
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -29,9 +30,13 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="flex min-h-full flex-col bg-slate-50 text-slate-900">
+      <body
+        suppressHydrationWarning
+        className="flex min-h-full flex-col bg-slate-50 text-slate-900"
+      >
         <Navbar />
         <main className="flex-1">{children}</main>
         <Footer />
