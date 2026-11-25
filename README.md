@@ -1,36 +1,91 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# SkyBook — Flight Ticket Booking App
 
-## Getting Started
+**SkyBook** ek modern full-stack flight ticket booking web application hai jo Next.js (App Router), TypeScript (strict mode), Tailwind CSS, aur MongoDB (Mongoose) par bana hai. Isme koi payment gateway nahi hai — users transparent fare dekh kar directly seats book aur cancel kar sakte hain.
 
-First, run the development server:
+## Features
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+- **Authentication:** Signup, Login, Logout aur current user session (`/api/auth/*`) JWT httpOnly cookies (`jose`) aur `bcryptjs` password hashing ke saath.
+- **Flight Search & Filters:** Origin, destination, date (past dates blocked), aur travelers ke basis par flight search; price, airline, departure time slots, aur duration/price/departure sorting.
+- **Instant Seat Booking:** Live seat availability check, server-side `totalPrice` calculation, atomic seat decrement, aur unique booking code (`SKY` + 6 characters).
+- **My Bookings & E-Ticket:** User-scoped bookings dashboard (`Confirmed` / `Cancelled` tabs), confirmation dialog ke saath booking cancellation (seats automatically restore hoti hain), aur printable boarding-pass style E-Ticket view.
+- **Route Protection:** Middleware aur client auth guards unauthenticated users ko `/bookings` routes se `/login` par redirect karte hain.
+
+## Tech Stack
+
+- **Frontend:** Next.js 16 (App Router), React 19, TypeScript (strict), Tailwind CSS v4, Lucide Icons
+- **Backend:** Next.js Route Handlers, MongoDB, Mongoose, Zod, `jose` (JWT), `bcryptjs`
+
+## Folder Structure
+
+```text
+src/
+  app/
+    api/
+      auth/ (signup, login, logout, me)
+      flights/ (route.ts, [id]/route.ts)
+      bookings/ (route.ts, [id]/route.ts)
+    bookings/ (page.tsx, [id]/page.tsx)
+    flights/ (page.tsx, [id]/page.tsx)
+    login/page.tsx
+    signup/page.tsx
+    layout.tsx
+    page.tsx
+    not-found.tsx
+  components/
+    auth/ (LoginForm.tsx, SignupForm.tsx)
+    bookings/ (BookingCard.tsx, BookingForm.tsx, TicketView.tsx)
+    flights/ (FlightCard.tsx, FlightDetails.tsx, FlightFilters.tsx, SearchForm.tsx)
+    layout/ (Navbar.tsx, Footer.tsx)
+    ui/ (Badge.tsx, Button.tsx, Card.tsx, EmptyState.tsx, Input.tsx, Spinner.tsx)
+  context/
+    AuthContext.tsx
+  lib/
+    api-client.ts
+    api-response.ts
+    auth.ts
+    db.ts
+    utils.ts
+    validations.ts
+  models/
+    Booking.ts
+    Flight.ts
+    User.ts
+  types/
+    index.ts
+  middleware.ts
+scripts/
+  seed.ts
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Setup & Run Locally
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+1. **Dependencies install karein:**
+   ```bash
+   npm install
+   ```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+2. **Environment variables configure karein (`.env.local`):**
+   ```env
+   MONGODB_URI=mongodb://127.0.0.1:27017/skybook
+   JWT_SECRET=apna_32_plus_char_ka_random_secret
+   ```
+   *(Template ke liye `.env.example` dekhein.)*
 
-## Learn More
+3. **Sample flights database me seed karein (48 flights, next 30 days):**
+   ```bash
+   npm run seed
+   ```
 
-To learn more about Next.js, take a look at the following resources:
+4. **Development server chalayein:**
+   ```bash
+   npm run dev
+   ```
+   Browser me `http://localhost:3000` kholen.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Available Scripts
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- `npm run dev` — Development server start karein
+- `npm run build` — Production build aur TypeScript check chalayein
+- `npm run start` — Production server start karein
+- `npm run lint` — ESLint check chalayein
+- `npm run seed` — MongoDB me sample flights seed karein
