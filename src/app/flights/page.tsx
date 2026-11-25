@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { AlertCircle, Plane, RefreshCw, RotateCcw } from "lucide-react";
@@ -100,32 +100,48 @@ function FlightsPageContent() {
   const [flights, setFlights] = useState<Flight[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
-  // Ye function /api/flights endpoint se matching flights fetch karta hai. Input: from, to, date. Output: Promise<void>.
-  const fetchFlights = useCallback(async () => {
+  // Route/date ya retry trigger par /api/flights se fresh results fetch karte hain
+  useEffect(() => {
+    let cancelled = false;
+    searchFlightsApi({
+      from: from || undefined,
+      to: to || undefined,
+      date: date || undefined,
+    })
+      .then((data) => {
+        if (!cancelled) {
+          setFlights(data.flights);
+          setError(null);
+        }
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setError(
+            err instanceof ApiError
+              ? err.message
+              : "Flights load karne me network error aaya."
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [from, to, date, reloadKey]);
+
+  // Ye handler error aane par flights dubara fetch karne ke liye loading aur reloadKey update karta hai. Input: koi nahi. Output: void.
+  function handleRetry() {
     setIsLoading(true);
     setError(null);
-    try {
-      const data = await searchFlightsApi({
-        from: from || undefined,
-        to: to || undefined,
-        date: date || undefined,
-      });
-      setFlights(data.flights);
-    } catch (err) {
-      if (err instanceof ApiError) {
-        setError(err.message);
-      } else {
-        setError("Flights load karne me network error aaya.");
-      }
-    } finally {
-      setIsLoading(false);
-    }
-  }, [from, to, date]);
-
-  useEffect(() => {
-    void fetchFlights();
-  }, [fetchFlights]);
+    setReloadKey((prev) => prev + 1);
+  }
 
   const maxAvailablePrice = useMemo(() => {
     if (flights.length === 0) return 15000;
@@ -239,7 +255,7 @@ function FlightsPageContent() {
               </h2>
               <p className="mt-1 text-sm text-slate-500">{error}</p>
               <div className="mt-5">
-                <Button variant="primary" size="sm" onClick={fetchFlights}>
+                <Button variant="primary" size="sm" onClick={handleRetry}>
                   <RefreshCw className="h-4 w-4" aria-hidden="true" />
                   Retry
                 </Button>

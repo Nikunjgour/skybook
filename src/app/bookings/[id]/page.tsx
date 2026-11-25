@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, use, useCallback, useEffect, useState } from "react";
+import { Suspense, use, useEffect, useState } from "react";
 import Link from "next/link";
 import { notFound, useSearchParams } from "next/navigation";
 import { AlertCircle, CheckCircle2, RefreshCw } from "lucide-react";
@@ -24,32 +24,50 @@ function BookingDetailContent({ id }: { id: string }) {
   const [isLoading, setIsLoading] = useState(true);
   const [isNotFound, setIsNotFound] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
-  // Ye function backend API se booking detail aur populated flight data load karta hai. Input: booking id. Output: Promise<void>.
-  const loadBooking = useCallback(async () => {
+  // Booking ID ya retry trigger badalne par /api/bookings/[id] se ticket detail load karte hain
+  useEffect(() => {
+    let cancelled = false;
+    getBookingByIdApi(id)
+      .then((data) => {
+        if (!cancelled) {
+          setBooking(data.booking);
+          setError(null);
+          setIsNotFound(false);
+        }
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          if (
+            err instanceof ApiError &&
+            (err.status === 404 || err.status === 400)
+          ) {
+            setIsNotFound(true);
+          } else if (err instanceof ApiError) {
+            setError(err.message);
+          } else {
+            setError("Ticket detail load karne me network error aaya.");
+          }
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [id, reloadKey]);
+
+  // Ye handler error aane par ticket detail dubara fetch karne ke liye state reset karta hai. Input: koi nahi. Output: void.
+  function handleRetry() {
     setIsLoading(true);
     setError(null);
-    setIsNotFound(false);
-
-    try {
-      const data = await getBookingByIdApi(id);
-      setBooking(data.booking);
-    } catch (err) {
-      if (err instanceof ApiError && (err.status === 404 || err.status === 400)) {
-        setIsNotFound(true);
-      } else if (err instanceof ApiError) {
-        setError(err.message);
-      } else {
-        setError("Ticket detail load karne me network error aaya.");
-      }
-    } finally {
-      setIsLoading(false);
-    }
-  }, [id]);
-
-  useEffect(() => {
-    void loadBooking();
-  }, [loadBooking]);
+    setReloadKey((prev) => prev + 1);
+  }
 
   if (isNotFound) {
     notFound();
@@ -81,7 +99,7 @@ function BookingDetailContent({ id }: { id: string }) {
             {error ?? "Booking ya flight detail available nahi hai."}
           </p>
           <div className="mt-5 flex justify-center gap-3">
-            <Button variant="primary" size="sm" onClick={loadBooking}>
+            <Button variant="primary" size="sm" onClick={handleRetry}>
               <RefreshCw className="h-4 w-4" aria-hidden="true" />
               Retry
             </Button>
@@ -104,7 +122,10 @@ function BookingDetailContent({ id }: { id: string }) {
           role="status"
           className="mx-auto flex max-w-3xl items-center gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-3.5 text-sm font-semibold text-emerald-800"
         >
-          <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" aria-hidden="true" />
+          <CheckCircle2
+            className="h-5 w-5 shrink-0 text-emerald-600"
+            aria-hidden="true"
+          />
           <span>
             Booking confirmed! Aapka e-ticket aur booking code (
             {booking.bookingCode ?? booking.id}) ready hai.

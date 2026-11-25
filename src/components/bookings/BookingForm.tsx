@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { AlertCircle, CheckCircle2, Lock, UserCheck } from "lucide-react";
 import type { Flight } from "@/types";
@@ -26,21 +26,17 @@ export function BookingForm({ flight, initialSeats = 1 }: BookingFormProps) {
   const maxSeats = isSoldOut ? 1 : Math.min(9, flight.seatsAvailable);
   const safeInitialSeats = Math.min(maxSeats, Math.max(1, initialSeats));
 
-  const [passengerName, setPassengerName] = useState("");
-  const [hasEditedName, setHasEditedName] = useState(false);
+  // Null hone par logged-in user ka naam fallback ke taur par dikhate hain bina extra effect ke
+  const [customPassengerName, setCustomPassengerName] = useState<string | null>(
+    null
+  );
   const [seats, setSeats] = useState(safeInitialSeats);
   const [error, setError] = useState<string | null>(null);
   const [apiError, setApiError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Agar user logged in hai aur passenger name abhi edit nahi hua to user ka naam pre-fill karte hain
-  useEffect(() => {
-    if (user && !hasEditedName && !passengerName) {
-      setPassengerName(user.name);
-    }
-  }, [user, hasEditedName, passengerName]);
-
+  const passengerName = customPassengerName ?? user?.name ?? "";
   const totalPrice = flight.price * seats;
 
   // Ye handler Confirm Booking click par login check karta hai, input validate karta hai aur POST /api/bookings call karta hai. Input: FormEvent. Output: Promise<void>.
@@ -129,8 +125,7 @@ export function BookingForm({ flight, initialSeats = 1 }: BookingFormProps) {
           type="text"
           value={passengerName}
           onChange={(e) => {
-            setHasEditedName(true);
-            setPassengerName(e.target.value);
+            setCustomPassengerName(e.target.value);
             if (error) setError(null);
           }}
           placeholder="e.g. Aarav Sharma"

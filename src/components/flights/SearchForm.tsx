@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, useSyncExternalStore, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeftRight,
@@ -20,6 +20,13 @@ interface SearchFormProps {
   compact?: boolean;
 }
 
+const EMPTY_SUBSCRIBE = () => () => {};
+
+// Ye helper SSR par empty string return karta hai taaki client minDate ke saath hydration mismatch na ho. Input: koi nahi. Output: empty string.
+function getServerSnapshotDate(): string {
+  return "";
+}
+
 // Ye SearchForm component responsive grid me origin, destination, date (no past dates) aur passengers ke saath /flights par search karta hai. Input: SearchFormProps. Output: search form JSX.
 export function SearchForm({
   initialFrom = "",
@@ -33,14 +40,15 @@ export function SearchForm({
   const [to, setTo] = useState(initialTo);
   const [date, setDate] = useState(initialDate);
   const [passengers, setPassengers] = useState(initialPassengers);
-  const [minDate, setMinDate] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Hydration mismatch se bachne ke liye aaj ki minDate sirf client mount par set karte hain
-  useEffect(() => {
-    setMinDate(getTodayDateString());
-  }, []);
+  // useSyncExternalStore se bina extra effect ke client par aaj ki minDate safely milti hai
+  const minDate = useSyncExternalStore(
+    EMPTY_SUBSCRIBE,
+    getTodayDateString,
+    getServerSnapshotDate
+  );
 
   // Ye function From aur To cities ko aapas me swap karta hai. Input: koi nahi. Output: void.
   function handleSwapCities() {
@@ -135,7 +143,7 @@ export function SearchForm({
               onClick={handleSwapCities}
               aria-label="Swap origin and destination"
               title="Swap cities"
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition-colors hover:border-sky-300 hover:bg-sky-50 hover:text-sky-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 cursor-pointer"
+              className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition-colors hover:border-sky-300 hover:bg-sky-50 hover:text-sky-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
             >
               <ArrowLeftRight className="h-4 w-4" aria-hidden="true" />
             </button>

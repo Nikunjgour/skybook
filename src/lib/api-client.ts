@@ -1,7 +1,24 @@
-import type { ApiErrorResponse, ApiSuccessResponse, Booking, Flight, User } from "@/types";
+import type {
+  ApiErrorResponse,
+  ApiSuccessResponse,
+  Booking,
+  Flight,
+  User,
+} from "@/types";
 
 interface ApiRequestOptions extends RequestInit {
   redirectOnUnauthorized?: boolean;
+}
+
+type UnauthorizedHandler = (returnUrl: string) => void;
+
+let unauthorizedHandler: UnauthorizedHandler | null = null;
+
+// Ye function global 401 unauthorized handler register karta hai taaki App Router se login redirect ho sake. Input: handler callback. Output: void.
+export function registerUnauthorizedHandler(
+  handler: UnauthorizedHandler | null
+): void {
+  unauthorizedHandler = handler;
 }
 
 // Ye custom error class API se aane wale status code aur error message ko store karti hai
@@ -38,9 +55,9 @@ export async function apiFetch<T>(
     typeof window !== "undefined"
   ) {
     const pathname = window.location.pathname;
-    if (pathname !== "/login" && pathname !== "/signup") {
+    if (pathname !== "/login" && pathname !== "/signup" && unauthorizedHandler) {
       const returnUrl = `${pathname}${window.location.search}`;
-      window.location.href = `/login?redirect=${encodeURIComponent(returnUrl)}`;
+      unauthorizedHandler(returnUrl);
     }
   }
 

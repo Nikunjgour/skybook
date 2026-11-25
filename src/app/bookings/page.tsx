@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   AlertCircle,
@@ -34,30 +34,46 @@ export default function MyBookingsPage() {
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [confirmTarget, setConfirmTarget] = useState<Booking | null>(null);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
-  // Ye function GET /api/bookings se user ki saari bookings load karta hai. Input: koi nahi. Output: Promise<void>.
-  const fetchBookings = useCallback(async () => {
+  // Auth ready hone par ya retry trigger par GET /api/bookings se bookings load karte hain
+  useEffect(() => {
+    if (authLoading) return;
+    let cancelled = false;
+
+    getBookingsApi()
+      .then((data) => {
+        if (!cancelled) {
+          setBookings(data.bookings);
+          setError(null);
+        }
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setError(
+            err instanceof ApiError
+              ? err.message
+              : "Bookings load karne me network error aaya."
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [authLoading, reloadKey]);
+
+  // Ye handler error aane par bookings list dubara load karne ke liye state reset karta hai. Input: koi nahi. Output: void.
+  function handleRetry() {
     setIsLoading(true);
     setError(null);
-    try {
-      const data = await getBookingsApi();
-      setBookings(data.bookings);
-    } catch (err) {
-      if (err instanceof ApiError) {
-        setError(err.message);
-      } else {
-        setError("Bookings load karne me network error aaya.");
-      }
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!authLoading) {
-      void fetchBookings();
-    }
-  }, [authLoading, fetchBookings]);
+    setReloadKey((prev) => prev + 1);
+  }
 
   // Ye handler confirmation dialog confirm hone par PATCH /api/bookings/[id] call karke booking cancel karta hai. Input: koi nahi (confirmTarget state use karta hai). Output: Promise<void>.
   async function handleConfirmCancel() {
@@ -145,7 +161,7 @@ export default function MyBookingsPage() {
             <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
             {error}
           </span>
-          <Button variant="outline" size="sm" onClick={fetchBookings}>
+          <Button variant="outline" size="sm" onClick={handleRetry}>
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
             Retry
           </Button>

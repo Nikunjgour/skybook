@@ -10,7 +10,11 @@ import {
 } from "react";
 import { useRouter } from "next/navigation";
 import type { User } from "@/types";
-import { getMeApi, logoutApi } from "@/lib/api-client";
+import {
+  getMeApi,
+  logoutApi,
+  registerUnauthorizedHandler,
+} from "@/lib/api-client";
 
 interface AuthContextValue {
   user: User | null;
@@ -40,10 +44,41 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  // Component mount hone par initial auth session check karte hain
+  // Global 401 unauthorized handler register karte hain taaki App Router se /login redirect ho sake
   useEffect(() => {
-    void refreshUser();
-  }, [refreshUser]);
+    registerUnauthorizedHandler((returnUrl) => {
+      setUser(null);
+      router.replace(`/login?redirect=${encodeURIComponent(returnUrl)}`);
+    });
+    return () => {
+      registerUnauthorizedHandler(null);
+    };
+  }, [router]);
+
+  // Component mount hone par /api/auth/me se initial auth session check karte hain
+  useEffect(() => {
+    let cancelled = false;
+    getMeApi()
+      .then((data) => {
+        if (!cancelled) {
+          setUser(data.user);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setUser(null);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Ye function user ko logout karke auth state clear karta hai aur Home page par redirect karta hai. Input: koi nahi. Output: Promise<void>.
   const logout = useCallback(async () => {

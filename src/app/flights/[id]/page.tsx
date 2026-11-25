@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, use, useCallback, useEffect, useState } from "react";
+import { Suspense, use, useEffect, useState } from "react";
 import Link from "next/link";
 import { notFound, useSearchParams } from "next/navigation";
 import { AlertCircle, ArrowLeft, RefreshCw } from "lucide-react";
@@ -30,32 +30,50 @@ function FlightDetailContent({ id }: { id: string }) {
   const [isLoading, setIsLoading] = useState(true);
   const [isNotFound, setIsNotFound] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
-  // Ye function backend API se single flight ki detail fetch karta hai. Input: flight id. Output: Promise<void>.
-  const loadFlight = useCallback(async () => {
+  // Flight ID ya retry trigger badalne par /api/flights/[id] se details fetch karte hain
+  useEffect(() => {
+    let cancelled = false;
+    getFlightByIdApi(id)
+      .then((data) => {
+        if (!cancelled) {
+          setFlight(data.flight);
+          setError(null);
+          setIsNotFound(false);
+        }
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          if (
+            err instanceof ApiError &&
+            (err.status === 404 || err.status === 400)
+          ) {
+            setIsNotFound(true);
+          } else if (err instanceof ApiError) {
+            setError(err.message);
+          } else {
+            setError("Flight detail load karne me network error aaya.");
+          }
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [id, reloadKey]);
+
+  // Ye handler error aane par flight detail dubara fetch karne ke liye state reset karta hai. Input: koi nahi. Output: void.
+  function handleRetry() {
     setIsLoading(true);
     setError(null);
-    setIsNotFound(false);
-
-    try {
-      const data = await getFlightByIdApi(id);
-      setFlight(data.flight);
-    } catch (err) {
-      if (err instanceof ApiError && (err.status === 404 || err.status === 400)) {
-        setIsNotFound(true);
-      } else if (err instanceof ApiError) {
-        setError(err.message);
-      } else {
-        setError("Flight detail load karne me network error aaya.");
-      }
-    } finally {
-      setIsLoading(false);
-    }
-  }, [id]);
-
-  useEffect(() => {
-    void loadFlight();
-  }, [loadFlight]);
+    setReloadKey((prev) => prev + 1);
+  }
 
   if (isNotFound) {
     notFound();
@@ -99,7 +117,7 @@ function FlightDetailContent({ id }: { id: string }) {
             {error ?? "Flight schedule available nahi hai."}
           </p>
           <div className="mt-5">
-            <Button variant="primary" size="sm" onClick={loadFlight}>
+            <Button variant="primary" size="sm" onClick={handleRetry}>
               <RefreshCw className="h-4 w-4" aria-hidden="true" />
               Retry
             </Button>
