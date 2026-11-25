@@ -3,12 +3,19 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LogOut, Menu, Plane, User as UserIcon, X } from "lucide-react";
+import {
+  LogOut,
+  Menu,
+  Plane,
+  Shield,
+  User as UserIcon,
+  X,
+} from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
 
-// Ye Navbar component logo, route links, auth status (user name / logout ya login / signup) aur mobile menu dikhata hai. Input: koi nahi. Output: responsive header JSX.
+// Ye Navbar component logo, route links, admin-only Admin Panel link, auth status aur mobile hamburger menu dikhata hai. Input: koi nahi. Output: responsive header JSX.
 export function Navbar() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -37,6 +44,9 @@ export function Navbar() {
         { href: "/", label: "Home" },
         { href: "/flights", label: "Flights" },
         { href: "/bookings", label: "My Bookings" },
+        ...(user.role === "admin"
+          ? [{ href: "/admin", label: "Admin Panel" }]
+          : []),
       ]
     : [
         { href: "/", label: "Home" },
@@ -67,13 +77,16 @@ export function Navbar() {
               key={link.href}
               href={link.href}
               className={cn(
-                "rounded-xl px-4 py-2 text-sm font-medium transition-colors duration-150",
+                "inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-medium transition-colors duration-150",
                 "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500",
                 isActive(link.href)
                   ? "bg-sky-50 font-semibold text-sky-700"
                   : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
               )}
             >
+              {link.href === "/admin" && (
+                <Shield className="h-3.5 w-3.5 text-sky-600" aria-hidden="true" />
+              )}
               {link.label}
             </Link>
           ))}
@@ -122,7 +135,7 @@ export function Navbar() {
           aria-controls="mobile-nav-menu"
           aria-label={isMenuOpen ? "Close menu" : "Open menu"}
           onClick={() => setIsMenuOpen((prev) => !prev)}
-          className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 md:hidden cursor-pointer"
+          className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 md:hidden"
         >
           {isMenuOpen ? (
             <X className="h-5 w-5" aria-hidden="true" />
@@ -144,12 +157,15 @@ export function Navbar() {
                 href={link.href}
                 onClick={() => setIsMenuOpen(false)}
                 className={cn(
-                  "rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors",
+                  "inline-flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors",
                   isActive(link.href)
                     ? "bg-sky-50 font-semibold text-sky-700"
                     : "text-slate-700 hover:bg-slate-100"
                 )}
               >
+                {link.href === "/admin" && (
+                  <Shield className="h-4 w-4 text-sky-600" aria-hidden="true" />
+                )}
                 {link.label}
               </Link>
             ))}

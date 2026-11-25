@@ -1,9 +1,15 @@
 import type {
+  AdminFlight,
+  AdminStats,
+  AdminUser,
   ApiErrorResponse,
   ApiSuccessResponse,
   Booking,
   Flight,
+  FlightStatus,
+  PaginationMeta,
   User,
+  UserRole,
 } from "@/types";
 
 interface ApiRequestOptions extends RequestInit {
@@ -197,6 +203,203 @@ export function cancelBookingApi(id: string): Promise<{ booking: Booking }> {
     `/api/bookings/${encodeURIComponent(id)}`,
     {
       method: "PATCH",
+    }
+  );
+}
+
+// --- Admin API Functions ---
+
+// Ye function admin dashboard stats aur recent bookings GET /api/admin/stats se fetch karta hai. Input: koi nahi. Output: { stats }.
+export function getAdminStatsApi(): Promise<{ stats: AdminStats }> {
+  return apiFetch<{ stats: AdminStats }>("/api/admin/stats", {
+    method: "GET",
+    cache: "no-store",
+  });
+}
+
+// Ye function admin flights table ke liye paginated/filtered flights GET /api/admin/flights se lata hai. Input: search, status, page, limit. Output: { flights, pagination }.
+export function getAdminFlightsApi(params: {
+  search?: string;
+  status?: string;
+  page?: number;
+  limit?: number;
+}): Promise<{ flights: AdminFlight[]; pagination: PaginationMeta }> {
+  const query = new URLSearchParams();
+  if (params.search) query.set("search", params.search);
+  if (params.status && params.status !== "all") query.set("status", params.status);
+  if (params.page) query.set("page", String(params.page));
+  if (params.limit) query.set("limit", String(params.limit));
+
+  const qs = query.toString();
+  return apiFetch<{ flights: AdminFlight[]; pagination: PaginationMeta }>(
+    qs ? `/api/admin/flights?${qs}` : "/api/admin/flights",
+    {
+      method: "GET",
+      cache: "no-store",
+    }
+  );
+}
+
+export interface AdminFlightPayload {
+  airline: string;
+  airlineCode?: string;
+  flightNumber: string;
+  from: string;
+  fromCode?: string;
+  to: string;
+  toCode?: string;
+  date: string;
+  departureTime: string;
+  arrivalTime: string;
+  price: number;
+  seatsTotal: number;
+  status?: FlightStatus;
+}
+
+// Ye function nayi flight create karne ke liye POST /api/admin/flights call karta hai. Input: AdminFlightPayload. Output: { flight }.
+export function createAdminFlightApi(
+  payload: AdminFlightPayload
+): Promise<{ flight: AdminFlight }> {
+  return apiFetch<{ flight: AdminFlight }>("/api/admin/flights", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+// Ye function existing flight update karne ke liye PATCH /api/admin/flights/[id] call karta hai. Input: id aur partial AdminFlightPayload. Output: { flight }.
+export function updateAdminFlightApi(
+  id: string,
+  payload: Partial<AdminFlightPayload>
+): Promise<{ flight: AdminFlight }> {
+  return apiFetch<{ flight: AdminFlight }>(
+    `/api/admin/flights/${encodeURIComponent(id)}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+// Ye function flight delete karne ke liye DELETE /api/admin/flights/[id] call karta hai. Input: flight id. Output: { message }.
+export function deleteAdminFlightApi(id: string): Promise<{ message: string }> {
+  return apiFetch<{ message: string }>(
+    `/api/admin/flights/${encodeURIComponent(id)}`,
+    {
+      method: "DELETE",
+    }
+  );
+}
+
+// Ye function ek flight ki seats details aur uski saari bookings GET /api/admin/flights/[id] se fetch karta hai. Input: flight id. Output: { flight, bookings }.
+export function getAdminFlightDetailApi(
+  id: string
+): Promise<{ flight: AdminFlight; bookings: Booking[] }> {
+  return apiFetch<{ flight: AdminFlight; bookings: Booking[] }>(
+    `/api/admin/flights/${encodeURIComponent(id)}`,
+    {
+      method: "GET",
+      cache: "no-store",
+    }
+  );
+}
+
+// Ye function admin bookings table ke liye saari bookings filters aur pagination ke saath GET /api/admin/bookings se lata hai. Input: status, flightId, userId, search, page, limit. Output: { bookings, pagination }.
+export function getAdminBookingsApi(params: {
+  status?: string;
+  flightId?: string;
+  userId?: string;
+  search?: string;
+  page?: number;
+  limit?: number;
+}): Promise<{ bookings: Booking[]; pagination: PaginationMeta }> {
+  const query = new URLSearchParams();
+  if (params.status && params.status !== "all") query.set("status", params.status);
+  if (params.flightId) query.set("flightId", params.flightId);
+  if (params.userId) query.set("userId", params.userId);
+  if (params.search) query.set("search", params.search);
+  if (params.page) query.set("page", String(params.page));
+  if (params.limit) query.set("limit", String(params.limit));
+
+  const qs = query.toString();
+  return apiFetch<{ bookings: Booking[]; pagination: PaginationMeta }>(
+    qs ? `/api/admin/bookings?${qs}` : "/api/admin/bookings",
+    {
+      method: "GET",
+      cache: "no-store",
+    }
+  );
+}
+
+// Ye function admin dwara kisi user ke liye booking create karne ke liye POST /api/admin/bookings call karta hai. Input: { userId, flightId, passengerName, seats }. Output: { booking }.
+export function createAdminBookingApi(payload: {
+  userId: string;
+  flightId: string;
+  passengerName: string;
+  seats: number;
+}): Promise<{ booking: Booking }> {
+  return apiFetch<{ booking: Booking }>("/api/admin/bookings", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+// Ye function admin dwara kisi bhi booking ko cancel karne ke liye PATCH /api/admin/bookings/[id] call karta hai. Input: booking id. Output: { booking }.
+export function cancelAdminBookingApi(
+  id: string
+): Promise<{ booking: Booking }> {
+  return apiFetch<{ booking: Booking }>(
+    `/api/admin/bookings/${encodeURIComponent(id)}`,
+    {
+      method: "PATCH",
+    }
+  );
+}
+
+// Ye function admin users management table ke liye paginated users GET /api/admin/users se fetch karta hai. Input: search, role, status, page, limit. Output: { users, pagination }.
+export function getAdminUsersApi(params: {
+  search?: string;
+  role?: string;
+  status?: string;
+  page?: number;
+  limit?: number;
+}): Promise<{ users: AdminUser[]; pagination: PaginationMeta }> {
+  const query = new URLSearchParams();
+  if (params.search) query.set("search", params.search);
+  if (params.role && params.role !== "all") query.set("role", params.role);
+  if (params.status && params.status !== "all") query.set("status", params.status);
+  if (params.page) query.set("page", String(params.page));
+  if (params.limit) query.set("limit", String(params.limit));
+
+  const qs = query.toString();
+  return apiFetch<{ users: AdminUser[]; pagination: PaginationMeta }>(
+    qs ? `/api/admin/users?${qs}` : "/api/admin/users",
+    {
+      method: "GET",
+      cache: "no-store",
+    }
+  );
+}
+
+// Ye function admin dwara user ka role ya block status update karne ke liye PATCH /api/admin/users/[id] call karta hai. Input: user id aur { role?, isBlocked? }. Output: { user }.
+export function updateAdminUserApi(
+  id: string,
+  payload: { role?: UserRole; isBlocked?: boolean }
+): Promise<{ user: User }> {
+  return apiFetch<{ user: User }>(
+    `/api/admin/users/${encodeURIComponent(id)}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+// Ye function user delete karne ke liye DELETE /api/admin/users/[id] call karta hai. Input: user id. Output: { message }.
+export function deleteAdminUserApi(id: string): Promise<{ message: string }> {
+  return apiFetch<{ message: string }>(
+    `/api/admin/users/${encodeURIComponent(id)}`,
+    {
+      method: "DELETE",
     }
   );
 }
