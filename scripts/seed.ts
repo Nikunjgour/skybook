@@ -5,6 +5,7 @@ import mongoose from "mongoose";
 import { connectDB } from "@/lib/db";
 import FlightModel from "@/models/Flight";
 import UserModel from "@/models/User";
+import type { FlightScheduleType } from "@/types";
 
 interface RouteTemplate {
   from: string;
@@ -29,13 +30,14 @@ interface SeedFlightInput {
   fromCode: string;
   to: string;
   toCode: string;
-  date: string;
+  scheduleType: FlightScheduleType;
+  operatingDays: number[];
+  date?: string;
   departureTime: string;
   arrivalTime: string;
   duration: string;
   price: number;
   seatsTotal: number;
-  seatsAvailable: number;
   status: "scheduled";
 }
 
@@ -64,6 +66,14 @@ const AIRLINES: AirlineTemplate[] = [
   { airline: "Vistara", airlineCode: "UK", priceMultiplier: 1.24 },
   { airline: "Akasa Air", airlineCode: "QP", priceMultiplier: 0.94 },
   { airline: "SpiceJet", airlineCode: "SG", priceMultiplier: 0.9 },
+];
+
+const OPERATING_PATTERNS: number[][] = [
+  [0, 1, 2, 3, 4, 5, 6],
+  [1, 2, 3, 4, 5],
+  [0, 6],
+  [1, 3, 5],
+  [2, 4, 6],
 ];
 
 const DEPARTURE_MINUTES = [375, 510, 645, 810, 990, 1140, 1275];
@@ -113,7 +123,7 @@ function formatDuration(durationMinutes: number): string {
   return mins === 0 ? `${hours}h` : `${hours}h ${mins}m`;
 }
 
-// Ye function next 30 dino ke liye 48 realistic domestic flights (seatsTotal aur status ke saath) generate karta hai. Input: koi nahi. Output: SeedFlightInput array.
+// Ye function daily (alag operatingDays patterns ke saath) aur special one-time flights milakar 48 flights generate karta hai. Input: koi nahi. Output: SeedFlightInput array.
 function buildSeedFlights(): SeedFlightInput[] {
   const flights: SeedFlightInput[] = [];
 
@@ -128,8 +138,13 @@ function buildSeedFlights(): SeedFlightInput[] {
     const price =
       Math.round((route.basePrice * airline.priceMultiplier + priceVariance) / 50) *
       50;
-    const seatsTotal = 60;
-    const seatsAvailable = 18 + ((i * 5) % 40);
+    const seatsTotal = 45 + (i % 4) * 15;
+
+    // Pehli 30 flights daily aur baaki 18 special one-time flights banate hain
+    const isDaily = i < 30;
+    const operatingDays = isDaily
+      ? OPERATING_PATTERNS[i % OPERATING_PATTERNS.length]
+      : [];
 
     flights.push({
       airline: airline.airline,
@@ -139,13 +154,14 @@ function buildSeedFlights(): SeedFlightInput[] {
       fromCode: route.fromCode,
       to: route.to,
       toCode: route.toCode,
-      date: getFutureDate(dayOffset),
+      scheduleType: isDaily ? "daily" : "special",
+      operatingDays,
+      date: isDaily ? undefined : getFutureDate(dayOffset),
       departureTime: formatMinutesToTime(depMinutes),
       arrivalTime: formatMinutesToTime(arrMinutes),
       duration: formatDuration(route.durationMinutes),
       price,
       seatsTotal,
-      seatsAvailable,
       status: "scheduled",
     });
   }
@@ -181,7 +197,7 @@ async function seedAdminUser(): Promise<void> {
   console.log(`Admin user ready: ${adminEmail}`);
 }
 
-// Ye main seed function admin user seed karta hai aur purani flights replace karke 48 flights database me insert karta hai. Input: koi nahi. Output: Promise<void>.
+// Ye main seed function admin user seed karta hai aur purani flights replace karke daily/special flights database me insert karta hai. Input: koi nahi. Output: Promise<void>.
 async function seedDatabase(): Promise<void> {
   loadLocalEnv();
   await connectDB();
