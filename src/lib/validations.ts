@@ -108,6 +108,7 @@ export const adminFlightSchema = z
       .string()
       .trim()
       .regex(DATE_REGEX, "Date YYYY-MM-DD format me honi chahiye.")
+      .nullable()
       .optional(),
     departureTime: z
       .string()
