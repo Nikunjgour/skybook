@@ -1,33 +1,93 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Plane, Ticket } from "lucide-react";
+import {
+  AlertCircle,
+  CheckCircle2,
+  Plane,
+  RefreshCw,
+  Ticket,
+} from "lucide-react";
 import type { Booking, BookingStatus } from "@/types";
-import { MOCK_BOOKINGS, MOCK_USER, getFlightById } from "@/lib/mock-data";
+import { useAuth } from "@/context/AuthContext";
+import {
+  ApiError,
+  cancelBookingApi,
+  getBookingsApi,
+} from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import { BookingCard } from "@/components/bookings/BookingCard";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 
 type FilterTab = "all" | BookingStatus;
 
-// Ye MyBookingsPage user ki bookings list, status filter tabs aur UI-only cancel action dikhata hai
+// Ye MyBookingsPage client component /api/bookings se logged-in user ki bookings fetch karta hai, status tabs aur cancel confirmation dialog handle karta hai. Input: koi nahi. Output: bookings dashboard JSX.
 export default function MyBookingsPage() {
-  const [bookings, setBookings] = useState<Booking[]>(MOCK_BOOKINGS);
+  const { user, isLoading: authLoading } = useAuth();
+  const [bookings, setBookings] = useState<Booking[]>([]);
   const [activeTab, setActiveTab] = useState<FilterTab>("all");
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [confirmTarget, setConfirmTarget] = useState<Booking | null>(null);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
 
-  // Ye function UI me kisi booking ka status confirmed se cancelled me update karta hai
-  function handleCancelBooking(bookingId: string) {
-    setCancellingId(bookingId);
-    setTimeout(() => {
+  // Ye function GET /api/bookings se user ki saari bookings load karta hai. Input: koi nahi. Output: Promise<void>.
+  const fetchBookings = useCallback(async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const data = await getBookingsApi();
+      setBookings(data.bookings);
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setError(err.message);
+      } else {
+        setError("Bookings load karne me network error aaya.");
+      }
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!authLoading) {
+      void fetchBookings();
+    }
+  }, [authLoading, fetchBookings]);
+
+  // Ye handler confirmation dialog confirm hone par PATCH /api/bookings/[id] call karke booking cancel karta hai. Input: koi nahi (confirmTarget state use karta hai). Output: Promise<void>.
+  async function handleConfirmCancel() {
+    if (!confirmTarget) return;
+
+    const targetId = confirmTarget.id;
+    setCancellingId(targetId);
+    setError(null);
+    setStatusMessage(null);
+
+    try {
+      const data = await cancelBookingApi(targetId);
       setBookings((prev) =>
         prev.map((item) =>
-          item.id === bookingId ? { ...item, status: "cancelled" } : item
+          item.id === targetId ? { ...item, status: data.booking.status } : item
         )
       );
+      setStatusMessage(
+        `Booking ${confirmTarget.bookingCode ?? targetId} cancel ho gayi hai aur seats flight me wapas add ho gayi hain.`
+      );
+      setConfirmTarget(null);
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setError(err.message);
+      } else {
+        setError("Booking cancel karte waqt error aaya.");
+      }
+    } finally {
       setCancellingId(null);
-    }, 350);
+    }
   }
 
   const filteredBookings = bookings.filter((item) =>
@@ -51,10 +111,9 @@ export default function MyBookingsPage() {
             My Bookings
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            Showing flight reservations for{" "}
-            <span className="font-semibold text-slate-700">
-              {MOCK_USER.name}
-            </span>
+            {user
+              ? `Flight reservations for ${user.name}`
+              : "Loading your account details..."}
           </p>
         </div>
 
@@ -66,6 +125,32 @@ export default function MyBookingsPage() {
           Book New Flight
         </Link>
       </div>
+
+      {statusMessage && (
+        <div
+          role="status"
+          className="mt-5 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700"
+        >
+          <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>{statusMessage}</span>
+        </div>
+      )}
+
+      {error && (
+        <div
+          role="alert"
+          className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700"
+        >
+          <span className="flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+            {error}
+          </span>
+          <Button variant="outline" size="sm" onClick={fetchBookings}>
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            Retry
+          </Button>
+        </div>
+      )}
 
       <div
         role="tablist"
@@ -82,7 +167,7 @@ export default function MyBookingsPage() {
               aria-selected={isSelected}
               onClick={() => setActiveTab(tab)}
               className={cn(
-                "rounded-lg px-4 py-2 text-xs font-semibold capitalize transition-colors sm:text-sm cursor-pointer",
+                "cursor-pointer rounded-lg px-4 py-2 text-xs font-semibold capitalize transition-colors sm:text-sm",
                 isSelected
                   ? "bg-sky-600 text-white shadow-sm"
                   : "text-slate-600 hover:text-slate-900"
@@ -95,11 +180,21 @@ export default function MyBookingsPage() {
       </div>
 
       <div className="mt-6 space-y-4">
-        {filteredBookings.length === 0 ? (
+        {isLoading ? (
+          [1, 2].map((item) => (
+            <Card key={item} padding="md" className="animate-pulse space-y-4">
+              <div className="flex justify-between">
+                <div className="h-5 w-40 rounded bg-slate-200" />
+                <div className="h-5 w-20 rounded-full bg-slate-200" />
+              </div>
+              <div className="h-14 w-full rounded-xl bg-slate-100" />
+            </Card>
+          ))
+        ) : filteredBookings.length === 0 ? (
           <EmptyState
             icon={<Ticket className="h-7 w-7" aria-hidden="true" />}
             title={`No ${activeTab === "all" ? "" : activeTab} bookings found`}
-            description="Once you book a flight on SkyBook, your ticket and itinerary details will appear here."
+            description="Jab aap SkyBook par koi flight book karenge, aapki ticket aur itinerary details yahan dikhengi."
             action={
               <Link
                 href="/flights"
@@ -110,22 +205,60 @@ export default function MyBookingsPage() {
             }
           />
         ) : (
-          filteredBookings.map((booking) => {
-            const flight = getFlightById(booking.flightId);
-            if (!flight) return null;
-
-            return (
-              <BookingCard
-                key={booking.id}
-                booking={booking}
-                flight={flight}
-                isCancelling={cancellingId === booking.id}
-                onCancel={handleCancelBooking}
-              />
-            );
-          })
+          filteredBookings.map((booking) => (
+            <BookingCard
+              key={booking.id}
+              booking={booking}
+              flight={booking.flight ?? null}
+              isCancelling={cancellingId === booking.id}
+              onCancel={(target) => setConfirmTarget(target)}
+            />
+          ))
         )}
       </div>
+
+      {confirmTarget && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="cancel-dialog-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs"
+        >
+          <Card padding="lg" className="w-full max-w-md shadow-xl">
+            <h2
+              id="cancel-dialog-title"
+              className="text-lg font-bold text-slate-900"
+            >
+              Cancel this booking?
+            </h2>
+            <p className="mt-2 text-sm text-slate-600">
+              Booking{" "}
+              <span className="font-mono font-bold text-slate-900">
+                {confirmTarget.bookingCode ?? confirmTarget.id}
+              </span>{" "}
+              ({confirmTarget.seats}{" "}
+              {confirmTarget.seats === 1 ? "seat" : "seats"}) cancel ho jayegi
+              aur booked seats flight me wapas add ho jayengi.
+            </p>
+            <div className="mt-6 flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
+              <Button
+                variant="outline"
+                disabled={cancellingId !== null}
+                onClick={() => setConfirmTarget(null)}
+              >
+                Keep Booking
+              </Button>
+              <Button
+                variant="danger"
+                isLoading={cancellingId === confirmTarget.id}
+                onClick={handleConfirmCancel}
+              >
+                Yes, Cancel Booking
+              </Button>
+            </div>
+          </Card>
+        </div>
+      )}
     </div>
   );
 }

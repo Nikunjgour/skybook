@@ -18,10 +18,12 @@ interface TicketViewProps {
   flight: Flight;
 }
 
-// Ye TicketView component boarding-pass style me confirmed/cancelled ticket details dikhata hai
+// Ye TicketView component boarding-pass design me real booking code, route, date, time, passenger, seats aur totalPrice dikhata hai. Input: booking aur flight objects. Output: e-ticket JSX.
 export function TicketView({ booking, flight }: TicketViewProps) {
   const isConfirmed = booking.status === "confirmed";
-  const duration = calculateDuration(flight.departureTime, flight.arrivalTime);
+  const displayCode = booking.bookingCode ?? booking.id;
+  const duration =
+    flight.duration || calculateDuration(flight.departureTime, flight.arrivalTime);
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
@@ -69,7 +71,7 @@ export function TicketView({ booking, flight }: TicketViewProps) {
               {isConfirmed ? "Confirmed" : "Cancelled"}
             </Badge>
             <p className="mt-1 font-mono text-xs text-sky-100">
-              Booking ID: {booking.id}
+              Booking Code: {displayCode}
             </p>
           </div>
         </div>
@@ -151,12 +153,9 @@ export function TicketView({ booking, flight }: TicketViewProps) {
             </div>
 
             <div>
-              <p className="text-xs font-medium text-slate-400">
-                Seat Number(s)
-              </p>
+              <p className="text-xs font-medium text-slate-400">Seats Booked</p>
               <p className="mt-1 text-sm font-bold text-slate-900">
-                {booking.seatLabel} ({booking.seats}{" "}
-                {booking.seats === 1 ? "seat" : "seats"})
+                {booking.seats} {booking.seats === 1 ? "seat" : "seats"}
               </p>
             </div>
 
@@ -179,7 +178,7 @@ export function TicketView({ booking, flight }: TicketViewProps) {
               </p>
             </div>
             <div className="text-right font-mono text-xs font-semibold tracking-widest text-slate-500">
-              PNR · {booking.id}
+              PNR · {displayCode}
             </div>
           </div>
         </div>
