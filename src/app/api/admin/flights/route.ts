@@ -195,7 +195,8 @@ export async function POST(request: NextRequest) {
       data.scheduleType === "daily"
         ? Array.from(new Set(data.operatingDays))
         : [];
-    const specialDate = data.scheduleType === "special" ? data.date : undefined;
+    const specialDate =
+      data.scheduleType === "special" ? (data.date ?? undefined) : undefined;
 
     await connectDB();
 
