@@ -1,0 +1,185 @@
+import type { ApiErrorResponse, ApiSuccessResponse, Booking, Flight, User } from "@/types";
+
+interface ApiRequestOptions extends RequestInit {
+  redirectOnUnauthorized?: boolean;
+}
+
+// Ye custom error class API se aane wale status code aur error message ko store karti hai
+export class ApiError extends Error {
+  status: number;
+
+  // Ye constructor HTTP status aur message set karta hai. Input: message string aur HTTP status code. Output: ApiError instance.
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
+// Ye generic fetch wrapper saari API calls ke liye JSON parsing, error handling aur 401 redirect manage karta hai. Input: endpoint URL aur RequestInit options. Output: typed response data T.
+export async function apiFetch<T>(
+  url: string,
+  options: ApiRequestOptions = {}
+): Promise<T> {
+  const { redirectOnUnauthorized = true, headers, ...restOptions } = options;
+
+  const response = await fetch(url, {
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+      ...headers,
+    },
+    ...restOptions,
+  });
+
+  if (
+    response.status === 401 &&
+    redirectOnUnauthorized &&
+    typeof window !== "undefined"
+  ) {
+    const pathname = window.location.pathname;
+    if (pathname !== "/login" && pathname !== "/signup") {
+      const returnUrl = `${pathname}${window.location.search}`;
+      window.location.href = `/login?redirect=${encodeURIComponent(returnUrl)}`;
+    }
+  }
+
+  let parsedBody: ApiSuccessResponse<T> | ApiErrorResponse | null = null;
+  try {
+    parsedBody = (await response.json()) as
+      | ApiSuccessResponse<T>
+      | ApiErrorResponse;
+  } catch {
+    parsedBody = null;
+  }
+
+  if (!response.ok || !parsedBody || !parsedBody.success) {
+    const errorMessage =
+      parsedBody && !parsedBody.success
+        ? parsedBody.error
+        : "Server se connect karne me dikkat aayi.";
+    throw new ApiError(errorMessage, response.status);
+  }
+
+  return parsedBody.data;
+}
+
+// Ye function naya account banane ke liye POST /api/auth/signup call karta hai. Input: { name, email, password }. Output: { user }.
+export function signupApi(payload: {
+  name: string;
+  email: string;
+  password: string;
+}): Promise<{ user: User }> {
+  return apiFetch<{ user: User }>("/api/auth/signup", {
+    method: "POST",
+    body: JSON.stringify(payload),
+    redirectOnUnauthorized: false,
+  });
+}
+
+// Ye function user login ke liye POST /api/auth/login call karta hai. Input: { email, password }. Output: { user }.
+export function loginApi(payload: {
+  email: string;
+  password: string;
+}): Promise<{ user: User }> {
+  return apiFetch<{ user: User }>("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify(payload),
+    redirectOnUnauthorized: false,
+  });
+}
+
+// Ye function session khatam karne ke liye POST /api/auth/logout call karta hai. Input: koi nahi. Output: { message }.
+export function logoutApi(): Promise<{ message: string }> {
+  return apiFetch<{ message: string }>("/api/auth/logout", {
+    method: "POST",
+    redirectOnUnauthorized: false,
+  });
+}
+
+// Ye function current logged-in user fetch karne ke liye GET /api/auth/me call karta hai. Input: koi nahi. Output: { user }.
+export function getMeApi(): Promise<{ user: User }> {
+  return apiFetch<{ user: User }>("/api/auth/me", {
+    method: "GET",
+    redirectOnUnauthorized: false,
+    cache: "no-store",
+  });
+}
+
+// Ye function query filters ke saath GET /api/flights call karke flights list lata hai. Input: search filters object. Output: { flights }.
+export function searchFlightsApi(params: {
+  from?: string;
+  to?: string;
+  date?: string;
+  airline?: string;
+  minPrice?: number;
+  maxPrice?: number;
+}): Promise<{ flights: Flight[] }> {
+  const query = new URLSearchParams();
+  if (params.from) query.set("from", params.from);
+  if (params.to) query.set("to", params.to);
+  if (params.date) query.set("date", params.date);
+  if (params.airline) query.set("airline", params.airline);
+  if (params.minPrice !== undefined) query.set("minPrice", String(params.minPrice));
+  if (params.maxPrice !== undefined) query.set("maxPrice", String(params.maxPrice));
+
+  const queryString = query.toString();
+  return apiFetch<{ flights: Flight[] }>(
+    queryString ? `/api/flights?${queryString}` : "/api/flights",
+    {
+      method: "GET",
+      redirectOnUnauthorized: false,
+      cache: "no-store",
+    }
+  );
+}
+
+// Ye function flight ID ke basis par GET /api/flights/[id] se ek flight ki detail lata hai. Input: flight id string. Output: { flight }.
+export function getFlightByIdApi(id: string): Promise<{ flight: Flight }> {
+  return apiFetch<{ flight: Flight }>(`/api/flights/${encodeURIComponent(id)}`, {
+    method: "GET",
+    redirectOnUnauthorized: false,
+    cache: "no-store",
+  });
+}
+
+// Ye function logged-in user ki saari bookings GET /api/bookings se fetch karta hai. Input: koi nahi. Output: { bookings }.
+export function getBookingsApi(): Promise<{ bookings: Booking[] }> {
+  return apiFetch<{ bookings: Booking[] }>("/api/bookings", {
+    method: "GET",
+    cache: "no-store",
+  });
+}
+
+// Ye function ek single booking aur uski flight detail GET /api/bookings/[id] se lata hai. Input: booking id string. Output: { booking }.
+export function getBookingByIdApi(id: string): Promise<{ booking: Booking }> {
+  return apiFetch<{ booking: Booking }>(
+    `/api/bookings/${encodeURIComponent(id)}`,
+    {
+      method: "GET",
+      cache: "no-store",
+    }
+  );
+}
+
+// Ye function nayi ticket book karne ke liye POST /api/bookings call karta hai. Input: { flightId, passengerName, seats }. Output: { booking }.
+export function createBookingApi(payload: {
+  flightId: string;
+  passengerName: string;
+  seats: number;
+}): Promise<{ booking: Booking }> {
+  return apiFetch<{ booking: Booking }>("/api/bookings", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+// Ye function booking cancel karne ke liye PATCH /api/bookings/[id] call karta hai. Input: booking id string. Output: { booking }.
+export function cancelBookingApi(id: string): Promise<{ booking: Booking }> {
+  return apiFetch<{ booking: Booking }>(
+    `/api/bookings/${encodeURIComponent(id)}`,
+    {
+      method: "PATCH",
+    }
+  );
+}
