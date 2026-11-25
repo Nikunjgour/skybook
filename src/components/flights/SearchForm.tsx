@@ -21,7 +21,7 @@ interface SearchFormProps {
   compact?: boolean;
 }
 
-// Ye SearchForm component origin, destination, date aur passengers ke saath flight search handle karta hai
+// Ye SearchForm component responsive grid me origin, destination, date aur passengers ke saath flight search handle karta hai
 export function SearchForm({
   initialFrom = "",
   initialTo = "",
@@ -78,8 +78,8 @@ export function SearchForm({
     <form
       onSubmit={handleSubmit}
       className={cn(
-        "rounded-2xl border border-slate-200/90 bg-white shadow-lg shadow-slate-900/5",
-        compact ? "p-4" : "p-5 sm:p-6"
+        "w-full rounded-2xl border border-slate-200/90 bg-white shadow-lg shadow-slate-900/5",
+        compact ? "p-4 sm:p-5" : "p-5 sm:p-6"
       )}
     >
       <datalist id="skybook-city-list">
@@ -90,130 +90,130 @@ export function SearchForm({
         ))}
       </datalist>
 
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-12 md:items-end">
-        <div className="md:col-span-3">
-          <label
-            htmlFor="search-from"
-            className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500"
-          >
-            From
-          </label>
-          <div className="relative">
-            <MapPin
-              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-sky-600"
-              aria-hidden="true"
-            />
-            <input
-              id="search-from"
-              type="text"
-              list="skybook-city-list"
-              value={from}
-              onChange={(e) => {
-                setFrom(e.target.value);
-                if (error) setError(null);
-              }}
-              placeholder="e.g. Delhi"
-              className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50/50 pl-10 pr-3 text-sm font-medium text-slate-900 placeholder:text-slate-400 transition-colors focus:border-sky-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/20"
-            />
-          </div>
-        </div>
-
-        <div className="flex justify-center md:col-span-1">
-          <button
-            type="button"
-            onClick={handleSwapCities}
-            aria-label="Swap origin and destination"
-            title="Swap cities"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition-colors hover:border-sky-300 hover:bg-sky-50 hover:text-sky-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 md:mb-0.5"
-          >
-            <ArrowLeftRight className="h-4 w-4" aria-hidden="true" />
-          </button>
-        </div>
-
-        <div className="md:col-span-3">
-          <label
-            htmlFor="search-to"
-            className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500"
-          >
-            To
-          </label>
-          <div className="relative">
-            <MapPin
-              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-sky-600"
-              aria-hidden="true"
-            />
-            <input
-              id="search-to"
-              type="text"
-              list="skybook-city-list"
-              value={to}
-              onChange={(e) => {
-                setTo(e.target.value);
-                if (error) setError(null);
-              }}
-              placeholder="e.g. Mumbai"
-              className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50/50 pl-10 pr-3 text-sm font-medium text-slate-900 placeholder:text-slate-400 transition-colors focus:border-sky-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/20"
-            />
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 gap-3 md:col-span-3">
-          <div>
+      <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-12 lg:items-end">
+        <div className="grid min-w-0 grid-cols-1 gap-3 md:col-span-2 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:items-end lg:col-span-5">
+          <div className="w-full min-w-0">
             <label
-              htmlFor="search-date"
+              htmlFor="search-from"
               className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500"
             >
-              Date
+              From
             </label>
-            <div className="relative">
-              <Calendar
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+            <div className="flex h-12 w-full min-w-0 items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 transition-colors focus-within:border-sky-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-sky-500/20">
+              <MapPin
+                className="h-4 w-4 shrink-0 text-sky-600"
                 aria-hidden="true"
               />
               <input
-                id="search-date"
-                type="date"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50/50 pl-9 pr-2.5 text-sm font-medium text-slate-900 transition-colors focus:border-sky-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/20"
+                id="search-from"
+                type="text"
+                list="skybook-city-list"
+                value={from}
+                onChange={(e) => {
+                  setFrom(e.target.value);
+                  if (error) setError(null);
+                }}
+                placeholder="e.g. Delhi"
+                className="h-full w-full min-w-0 bg-transparent text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none"
               />
             </div>
           </div>
 
-          <div>
+          <div className="flex items-center justify-center md:h-12">
+            <button
+              type="button"
+              onClick={handleSwapCities}
+              aria-label="Swap origin and destination"
+              title="Swap cities"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition-colors hover:border-sky-300 hover:bg-sky-50 hover:text-sky-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 cursor-pointer"
+            >
+              <ArrowLeftRight className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+
+          <div className="w-full min-w-0">
             <label
-              htmlFor="search-passengers"
+              htmlFor="search-to"
               className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500"
             >
-              Travelers
+              To
             </label>
-            <div className="relative">
-              <Users
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+            <div className="flex h-12 w-full min-w-0 items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 transition-colors focus-within:border-sky-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-sky-500/20">
+              <MapPin
+                className="h-4 w-4 shrink-0 text-sky-600"
                 aria-hidden="true"
               />
-              <select
-                id="search-passengers"
-                value={passengers}
-                onChange={(e) => setPassengers(Number(e.target.value))}
-                className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50/50 pl-9 pr-3 text-sm font-medium text-slate-900 transition-colors focus:border-sky-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/20"
-              >
-                {[1, 2, 3, 4, 5, 6].map((count) => (
-                  <option key={count} value={count}>
-                    {count} {count === 1 ? "Adult" : "Adults"}
-                  </option>
-                ))}
-              </select>
+              <input
+                id="search-to"
+                type="text"
+                list="skybook-city-list"
+                value={to}
+                onChange={(e) => {
+                  setTo(e.target.value);
+                  if (error) setError(null);
+                }}
+                placeholder="e.g. Mumbai"
+                className="h-full w-full min-w-0 bg-transparent text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none"
+              />
             </div>
           </div>
         </div>
 
-        <div className="md:col-span-2">
+        <div className="w-full min-w-0 md:col-span-1 lg:col-span-3">
+          <label
+            htmlFor="search-date"
+            className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500"
+          >
+            Date
+          </label>
+          <div className="flex h-12 w-full min-w-0 items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 transition-colors focus-within:border-sky-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-sky-500/20">
+            <Calendar
+              className="h-4 w-4 shrink-0 text-slate-400"
+              aria-hidden="true"
+            />
+            <input
+              id="search-date"
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              className="h-full w-full min-w-0 bg-transparent text-sm font-medium text-slate-900 focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <div className="w-full min-w-0 md:col-span-1 lg:col-span-2">
+          <label
+            htmlFor="search-passengers"
+            className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500"
+          >
+            Travelers
+          </label>
+          <div className="flex h-12 w-full min-w-0 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/50 px-3 transition-colors focus-within:border-sky-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-sky-500/20">
+            <Users
+              className="h-4 w-4 shrink-0 text-slate-400"
+              aria-hidden="true"
+            />
+            <select
+              id="search-passengers"
+              value={passengers}
+              onChange={(e) => setPassengers(Number(e.target.value))}
+              className="h-full w-full min-w-0 cursor-pointer bg-transparent text-sm font-medium text-slate-900 focus:outline-none"
+            >
+              {[1, 2, 3, 4, 5, 6].map((count) => (
+                <option key={count} value={count}>
+                  {count} {count === 1 ? "Adult" : "Adults"}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div className="w-full min-w-0 md:col-span-2 lg:col-span-2">
           <Button
             type="submit"
             fullWidth
             isLoading={isSubmitting}
-            className="h-11"
+            className="h-12"
           >
             <Search className="h-4 w-4" aria-hidden="true" />
             Search

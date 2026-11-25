@@ -17,8 +17,12 @@ import { Badge } from "@/components/ui/Badge";
 export default function HomePage() {
   return (
     <div>
-      <section className="relative overflow-hidden bg-gradient-to-br from-sky-700 via-sky-600 to-blue-700 pb-24 pt-14 text-white sm:pb-28 sm:pt-20">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+      <section className="relative pb-32 pt-14 text-white sm:pb-36 sm:pt-20">
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 z-0 bg-gradient-to-br from-sky-700 via-sky-600 to-blue-700"
+        />
+        <div className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
           <div className="max-w-2xl">
             <span className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3.5 py-1 text-xs font-semibold backdrop-blur-sm">
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
@@ -35,7 +39,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="mx-auto -mt-16 max-w-6xl px-4 sm:px-6 lg:px-8">
+      <section className="relative z-20 mx-auto -mt-16 max-w-6xl px-4 sm:px-6 lg:px-8">
         <SearchForm />
       </section>
 
