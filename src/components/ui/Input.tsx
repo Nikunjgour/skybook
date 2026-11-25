@@ -8,7 +8,7 @@ interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   leftIcon?: ReactNode;
 }
 
-// Ye reusable Input component accessible label, icon aur validation error state dikhata hai
+// Ye reusable Input component label, left icon aur accessible error message dikhata hai. Input: InputProps. Output: form input field JSX.
 export function Input({
   label,
   error,

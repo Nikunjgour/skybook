@@ -1,11 +1,75 @@
-import type { TimeSlot } from "@/types";
+import type { PopularDestination, TimeSlot } from "@/types";
 
-// Ye helper multiple Tailwind classes ko safely merge karta hai
+// Ye static list search form suggestions ke liye popular Indian cities aur airport codes rakhti hai
+export const POPULAR_CITIES: Array<{ city: string; code: string }> = [
+  { city: "Delhi", code: "DEL" },
+  { city: "Mumbai", code: "BOM" },
+  { city: "Bangalore", code: "BLR" },
+  { city: "Kolkata", code: "CCU" },
+  { city: "Hyderabad", code: "HYD" },
+  { city: "Chennai", code: "MAA" },
+  { city: "Goa", code: "GOI" },
+  { city: "Pune", code: "PNQ" },
+];
+
+// Ye static list home page ke popular route cards dikhane ke liye use hoti hai
+export const POPULAR_DESTINATIONS: PopularDestination[] = [
+  {
+    city: "Mumbai",
+    code: "BOM",
+    fromCity: "Delhi",
+    tagline: "Financial hub & coastal skyline",
+    startingPrice: 4300,
+    flightCount: 4,
+  },
+  {
+    city: "Goa",
+    code: "GOI",
+    fromCity: "Delhi",
+    tagline: "Sun-kissed beaches & relaxed vibes",
+    startingPrice: 3400,
+    flightCount: 3,
+  },
+  {
+    city: "Bangalore",
+    code: "BLR",
+    fromCity: "Delhi",
+    tagline: "Garden city & tech capital",
+    startingPrice: 4200,
+    flightCount: 4,
+  },
+  {
+    city: "Hyderabad",
+    code: "HYD",
+    fromCity: "Delhi",
+    tagline: "Heritage forts & vibrant food",
+    startingPrice: 3200,
+    flightCount: 3,
+  },
+  {
+    city: "Kolkata",
+    code: "CCU",
+    fromCity: "Delhi",
+    tagline: "Cultural capital & iconic landmarks",
+    startingPrice: 4950,
+    flightCount: 3,
+  },
+  {
+    city: "Chennai",
+    code: "MAA",
+    fromCity: "Mumbai",
+    tagline: "Coastal temples & Marina breeze",
+    startingPrice: 4400,
+    flightCount: 2,
+  },
+];
+
+// Ye helper multiple Tailwind class names ko safely merge karta hai. Input: string/falsy class args. Output: single space-separated className string.
 export function cn(...classes: Array<string | undefined | false | null>): string {
   return classes.filter(Boolean).join(" ");
 }
 
-// Ye function price ko ₹ (Indian Rupee) format me dikhata hai
+// Ye function numeric amount ko ₹ (Indian Rupee) format me dikhata hai. Input: amount number. Output: formatted ₹ string.
 export function formatPrice(amount: number): string {
   return new Intl.NumberFormat("en-IN", {
     style: "currency",
@@ -14,7 +78,7 @@ export function formatPrice(amount: number): string {
   }).format(amount);
 }
 
-// Ye function YYYY-MM-DD date string ko readable format (e.g. Tue, 1 Dec 2026) me convert karta hai
+// Ye function YYYY-MM-DD date string ko readable format (e.g. Tue, 1 Dec 2026) me convert karta hai. Input: dateStr string. Output: formatted date string.
 export function formatDate(dateStr: string): string {
   if (!dateStr) return "";
   const [year, month, day] = dateStr.split("-").map(Number);
@@ -30,7 +94,16 @@ export function formatDate(dateStr: string): string {
   }).format(date);
 }
 
-// Ye function 24-hour time string (e.g. "14:30") ko 12-hour AM/PM format me dikhata hai
+// Ye function aaj ki date ko YYYY-MM-DD format me return karta hai past date validation ke liye. Input: koi nahi. Output: local YYYY-MM-DD string.
+export function getTodayDateString(): string {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+// Ye function 24-hour time string (e.g. "14:30") ko 12-hour AM/PM format me dikhata hai. Input: timeStr string. Output: "02:30 PM" format string.
 export function formatTime(timeStr: string): string {
   const [hourStr, minuteStr] = timeStr.split(":");
   const hours = Number(hourStr);
@@ -47,8 +120,11 @@ export function formatTime(timeStr: string): string {
   return `${String(displayHour).padStart(2, "0")}:${paddedMinute} ${period}`;
 }
 
-// Ye function departure aur arrival time ke beech ka total duration calculate karta hai
-export function calculateDuration(departureTime: string, arrivalTime: string): string {
+// Ye function departure aur arrival time ke beech total duration minutes me calculate karta hai sorting ke liye. Input: departureTime aur arrivalTime. Output: total minutes number.
+export function calculateDurationMinutes(
+  departureTime: string,
+  arrivalTime: string
+): number {
   const [depH, depM] = departureTime.split(":").map(Number);
   const [arrH, arrM] = arrivalTime.split(":").map(Number);
 
@@ -58,18 +134,30 @@ export function calculateDuration(departureTime: string, arrivalTime: string): s
     Number.isNaN(arrH) ||
     Number.isNaN(arrM)
   ) {
-    return "--";
+    return Number.MAX_SAFE_INTEGER;
   }
 
   const depMinutes = depH * 60 + depM;
   let arrMinutes = arrH * 60 + arrM;
 
-  // Agar flight raat ko cross kare to agle din ke minutes add karte hain
+  // Agar flight raat ke 12 baje cross kare to agle din ke 24 ghante add karte hain
   if (arrMinutes < depMinutes) {
     arrMinutes += 24 * 60;
   }
 
-  const diff = arrMinutes - depMinutes;
+  return arrMinutes - depMinutes;
+}
+
+// Ye function departure aur arrival time ke beech ka duration "Xh Ym" format me return karta hai. Input: departureTime aur arrivalTime. Output: duration string.
+export function calculateDuration(
+  departureTime: string,
+  arrivalTime: string
+): string {
+  const diff = calculateDurationMinutes(departureTime, arrivalTime);
+  if (diff === Number.MAX_SAFE_INTEGER) {
+    return "--";
+  }
+
   const hours = Math.floor(diff / 60);
   const mins = diff % 60;
 
@@ -77,7 +165,7 @@ export function calculateDuration(departureTime: string, arrivalTime: string): s
   return `${hours}h ${mins}m`;
 }
 
-// Ye function departure time ke hisaab se time slot category return karta hai
+// Ye function departure time ke hisaab se morning/afternoon/evening/night slot return karta hai. Input: timeStr "HH:MM". Output: TimeSlot union string.
 export function getTimeSlot(timeStr: string): TimeSlot {
   const hour = Number(timeStr.split(":")[0]);
   if (hour >= 5 && hour < 12) return "morning";

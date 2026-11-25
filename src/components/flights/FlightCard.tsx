@@ -15,10 +15,12 @@ interface FlightCardProps {
   passengers?: number;
 }
 
-// Ye FlightCard component search results me har flight ki timing, duration, price aur Book link dikhata hai
+// Ye FlightCard component search results me har flight ki timing, duration, seats status aur price dikhata hai. Input: flight aur optional passengers count. Output: interactive flight card JSX.
 export function FlightCard({ flight, passengers = 1 }: FlightCardProps) {
-  const duration = calculateDuration(flight.departureTime, flight.arrivalTime);
-  const lowSeats = flight.seatsAvailable <= 10;
+  const duration =
+    flight.duration || calculateDuration(flight.departureTime, flight.arrivalTime);
+  const isSoldOut = flight.seatsAvailable <= 0;
+  const lowSeats = flight.seatsAvailable > 0 && flight.seatsAvailable <= 10;
   const detailsHref =
     passengers > 1
       ? `/flights/${flight.id}?passengers=${passengers}`
@@ -87,9 +89,13 @@ export function FlightCard({ flight, passengers = 1 }: FlightCardProps) {
             </p>
             <p className="text-xs text-slate-500">{formatDate(flight.date)}</p>
             <div className="mt-1.5">
-              <Badge variant={lowSeats ? "warning" : "sky"}>
-                {flight.seatsAvailable} seats left
-              </Badge>
+              {isSoldOut ? (
+                <Badge variant="danger">Sold out</Badge>
+              ) : (
+                <Badge variant={lowSeats ? "warning" : "sky"}>
+                  {flight.seatsAvailable} seats left
+                </Badge>
+              )}
             </div>
           </div>
 
@@ -97,7 +103,7 @@ export function FlightCard({ flight, passengers = 1 }: FlightCardProps) {
             href={detailsHref}
             className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-sky-600 px-4 text-sm font-semibold text-white shadow-sm shadow-sky-600/20 transition-colors hover:bg-sky-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2"
           >
-            View
+            {isSoldOut ? "Details" : "View"}
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         </div>

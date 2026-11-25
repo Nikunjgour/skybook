@@ -1,4 +1,4 @@
-// Ye type logged-in ya mock user ki details ko define karta hai
+// Ye type logged-in ya API se mile user ki details ko define karta hai
 export interface User {
   id: string;
   name: string;
@@ -27,18 +27,19 @@ export interface Flight {
 // Ye type booking ka current status batata hai
 export type BookingStatus = "confirmed" | "cancelled";
 
-// Ye type user ki ek flight booking ke data ko represent karta hai
+// Ye type user ki ek flight booking aur populated flight data ko represent karta hai
 export interface Booking {
   id: string;
   userId: string;
   flightId: string;
   passengerName: string;
   seats: number;
-  seatLabel: string;
+  seatLabel?: string;
   totalPrice: number;
   bookingCode?: string;
   status: BookingStatus;
   createdAt: string;
+  flight?: Flight | null;
 }
 
 // Ye type home page ke popular destination cards ke liye use hota hai

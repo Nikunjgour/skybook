@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Plane } from "lucide-react";
 
-// Ye Footer component brand info, quick navigation links aur popular routes dikhata hai
+// Ye Footer component brand summary, navigation links aur copyright bar dikhata hai. Input: koi nahi. Output: footer JSX.
 export function Footer() {
   return (
     <footer className="border-t border-slate-200 bg-white">
@@ -17,8 +17,8 @@ export function Footer() {
               </span>
             </Link>
             <p className="mt-3 max-w-sm text-sm leading-relaxed text-slate-500">
-              Fast, transparent flight ticket booking across India and beyond.
-              Search routes, compare fares, and confirm seats in seconds.
+              Fast, transparent flight ticket booking across India. Search
+              routes, compare fares, and confirm seats in seconds.
             </p>
           </div>
 
@@ -78,7 +78,7 @@ export function Footer() {
 
         <div className="mt-8 flex flex-col items-center justify-between gap-3 border-t border-slate-100 pt-6 text-xs text-slate-400 sm:flex-row">
           <p>© {new Date().getFullYear()} SkyBook. All rights reserved.</p>
-          <p>Phase 1 UI Preview — Mock flight & booking data</p>
+          <p>Transparent fares · Instant seat confirmation</p>
         </div>
       </div>
     </footer>

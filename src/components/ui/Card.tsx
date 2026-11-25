@@ -14,7 +14,7 @@ const PADDING_CLASSES = {
   lg: "p-6 sm:p-8",
 };
 
-// Ye reusable Card component rounded-2xl container aur soft shadow provide karta hai
+// Ye reusable Card component rounded-2xl border aur soft shadow container banata hai. Input: CardProps. Output: styled div container JSX.
 export function Card({
   children,
   hoverable = false,

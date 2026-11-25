@@ -21,10 +21,12 @@ interface FlightDetailsProps {
   flight: Flight;
 }
 
-// Ye FlightDetails component selected flight ki poori itinerary, baggage aur fare info dikhata hai
+// Ye FlightDetails component selected flight ki poori itinerary, baggage allowance aur fare summary dikhata hai. Input: Flight object. Output: flight details cards JSX.
 export function FlightDetails({ flight }: FlightDetailsProps) {
-  const duration = calculateDuration(flight.departureTime, flight.arrivalTime);
-  const lowSeats = flight.seatsAvailable <= 10;
+  const duration =
+    flight.duration || calculateDuration(flight.departureTime, flight.arrivalTime);
+  const isSoldOut = flight.seatsAvailable <= 0;
+  const lowSeats = flight.seatsAvailable > 0 && flight.seatsAvailable <= 10;
 
   return (
     <div className="space-y-5">
@@ -44,9 +46,13 @@ export function FlightDetails({ flight }: FlightDetailsProps) {
             </div>
           </div>
 
-          <Badge variant={lowSeats ? "warning" : "success"}>
-            {flight.seatsAvailable} seats available
-          </Badge>
+          {isSoldOut ? (
+            <Badge variant="danger">Sold out</Badge>
+          ) : (
+            <Badge variant={lowSeats ? "warning" : "success"}>
+              {flight.seatsAvailable} seats available
+            </Badge>
+          )}
         </div>
 
         <div className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-3 sm:items-center">

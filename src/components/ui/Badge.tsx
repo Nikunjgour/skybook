@@ -17,7 +17,7 @@ const BADGE_CLASSES: Record<BadgeVariant, string> = {
   neutral: "bg-slate-100 text-slate-700 border-slate-200/80",
 };
 
-// Ye reusable Badge component status aur tags ko clean pill shape me dikhata hai
+// Ye reusable Badge component booking status ya seat tags ko pill style me dikhata hai. Input: variant aur children. Output: span pill JSX.
 export function Badge({
   variant = "neutral",
   children,

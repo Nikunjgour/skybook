@@ -13,7 +13,7 @@ const SPINNER_SIZES = {
   lg: "h-9 w-9",
 };
 
-// Ye Spinner component loading state ke dauran accessible animated loader dikhata hai
+// Ye Spinner component async loading ke waqt accessible animated loader dikhata hai. Input: size, label, className. Output: status role spinner JSX.
 export function Spinner({
   size = "md",
   label = "Loading...",
@@ -23,7 +23,10 @@ export function Spinner({
     <div
       role="status"
       aria-label={label}
-      className={cn("inline-flex flex-col items-center justify-center gap-2", className)}
+      className={cn(
+        "inline-flex flex-col items-center justify-center gap-2",
+        className
+      )}
     >
       <Loader2
         className={cn("animate-spin text-sky-600", SPINNER_SIZES[size])}

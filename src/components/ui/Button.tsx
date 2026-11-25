@@ -32,7 +32,7 @@ const SIZE_CLASSES: Record<ButtonSize, string> = {
   lg: "h-12 px-6 text-base rounded-xl",
 };
 
-// Ye reusable Button component alag-alag variants, sizes aur loading state support karta hai
+// Ye reusable Button component variants, sizes aur loading spinner state handle karta hai. Input: ButtonProps. Output: styled button JSX.
 export function Button({
   variant = "primary",
   size = "md",

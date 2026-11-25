@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ArrowLeft, Compass } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 
-// Ye NotFound page tab dikhta hai jab user kisi invalid ya missing route par jaata hai
+// Ye NotFound page jab koi invalid route ya missing flight/booking ID khule tab 404 UI dikhata hai. Input: koi nahi. Output: centered 404 Card JSX.
 export default function NotFound() {
   return (
     <div className="mx-auto flex min-h-[65vh] max-w-xl items-center justify-center px-4 py-16">

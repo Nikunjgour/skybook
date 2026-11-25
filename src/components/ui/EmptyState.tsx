@@ -8,7 +8,7 @@ interface EmptyStateProps {
   action?: ReactNode;
 }
 
-// Ye EmptyState component tab dikhta hai jab list ya search results me koi data na mile
+// Ye EmptyState component jab search results ya bookings list khali ho tab helpful message aur action dikhata hai. Input: icon, title, description, action. Output: centered Card JSX.
 export function EmptyState({
   icon,
   title,
