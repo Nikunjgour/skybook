@@ -97,7 +97,7 @@ export default function AdminDashboardPage() {
               {row.flight.fromCode} → {row.flight.toCode}
             </p>
             <p className="text-xs text-slate-500">
-              {row.flight.flightNumber} · {formatDate(row.flight.date)}
+              {row.flight.flightNumber} · {formatDate(row.travelDate || row.flight.date || "")}
             </p>
           </div>
         ) : (
