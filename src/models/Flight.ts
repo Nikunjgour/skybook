@@ -1,7 +1,7 @@
 import mongoose, { Schema, type Document, type Model } from "mongoose";
-import type { FlightStatus } from "@/types";
+import type { FlightScheduleType, FlightStatus } from "@/types";
 
-// Ye interface MongoDB Flight document ke fields, total seats aur status ko define karta hai
+// Ye interface MongoDB Flight document ke fields, scheduleType, operatingDays aur total seats ko define karta hai
 export interface IFlight extends Document {
   airline: string;
   airlineCode: string;
@@ -10,17 +10,19 @@ export interface IFlight extends Document {
   fromCode: string;
   to: string;
   toCode: string;
-  date: string;
+  scheduleType: FlightScheduleType;
+  operatingDays: number[];
+  date?: string;
   departureTime: string;
   arrivalTime: string;
   duration: string;
   price: number;
   seatsTotal: number;
-  seatsAvailable: number;
+  seatsAvailable?: number;
   status: FlightStatus;
 }
 
-// Ye schema flight ki schedule, route, price, total/available seats aur status store karta hai
+// Ye schema flight ki route, scheduleType (daily/special), operatingDays, optional date, price aur total seats store karta hai
 const flightSchema = new Schema<IFlight>(
   {
     airline: {
@@ -62,10 +64,20 @@ const flightSchema = new Schema<IFlight>(
       trim: true,
       uppercase: true,
     },
+    scheduleType: {
+      type: String,
+      enum: ["daily", "special"],
+      required: true,
+      default: "special",
+    },
+    operatingDays: {
+      type: [Number],
+      default: [],
+    },
     date: {
       type: String,
-      required: true,
       trim: true,
+      default: undefined,
     },
     departureTime: {
       type: String,
@@ -95,7 +107,7 @@ const flightSchema = new Schema<IFlight>(
     },
     seatsAvailable: {
       type: Number,
-      required: true,
+      required: false,
       min: 0,
     },
     status: {
@@ -110,8 +122,9 @@ const flightSchema = new Schema<IFlight>(
   }
 );
 
-// Ye compound index from + to + date ke basis par flight search queries ko fast banata hai
-flightSchema.index({ from: 1, to: 1, date: 1 });
+// Ye compound indexes daily aur special flights dono ki search queries ko fast banate hain
+flightSchema.index({ from: 1, to: 1, scheduleType: 1, date: 1 });
+flightSchema.index({ scheduleType: 1, operatingDays: 1 });
 
 // Ye helper ensure karta hai ki hot-reload par Flight model duplicate na bane
 const FlightModel: Model<IFlight> =

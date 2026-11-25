@@ -1,13 +1,13 @@
 import crypto from "crypto";
 import mongoose, { Schema, type Document, type Model, type Types } from "mongoose";
 import type { BookingStatus } from "@/types";
-import FlightModel from "@/models/Flight";
 
-// Ye interface MongoDB Booking document ke fields aur references ko define karta hai
+// Ye interface MongoDB Booking document ke fields, travelDate aur references ko define karta hai
 export interface IBooking extends Document {
   userId: Types.ObjectId;
   flightId: Types.ObjectId;
   passengerName: string;
+  travelDate: string;
   seats: number;
   totalPrice: number;
   bookingCode: string;
@@ -26,7 +26,7 @@ export function generateBookingCode(): string {
   return `SKY${suffix}`;
 }
 
-// Ye schema user, flight reference, seats, server-calculated price aur booking status store karta hai
+// Ye schema user, flight reference, specific travelDate, seats, server-calculated price snapshot aur status store karta hai
 const bookingSchema = new Schema<IBooking>(
   {
     userId: {
@@ -46,6 +46,12 @@ const bookingSchema = new Schema<IBooking>(
       trim: true,
       minlength: 2,
       maxlength: 100,
+    },
+    travelDate: {
+      type: String,
+      required: true,
+      trim: true,
+      index: true,
     },
     seats: {
       type: Number,
@@ -81,6 +87,9 @@ const bookingSchema = new Schema<IBooking>(
   }
 );
 
+// Ye compound index kisi flight aur travelDate ki confirmed seats count fast nikalne ke liye hai
+bookingSchema.index({ flightId: 1, travelDate: 1, status: 1 });
+
 // Ye helper ensure karta hai ki hot-reload par Booking model dubara define na ho
 const BookingModel: Model<IBooking> =
   (mongoose.models.Booking as Model<IBooking> | undefined) ??
@@ -93,7 +102,7 @@ export interface CancelBookingResult {
   booking?: IBooking;
 }
 
-// Ye shared helper user aur admin dono ke liye booking atomically cancel karta hai aur flight ki seats wapas add karta hai. Input: bookingId aur optional requireOwnerId. Output: CancelBookingResult.
+// Ye shared helper booking status ko atomically "cancelled" mark karta hai; seats date-wise dynamically calculate hone ki wajah se availability apne aap restore ho jaati hai. Input: bookingId aur optional requireOwnerId. Output: CancelBookingResult.
 export async function cancelBookingAndRestoreSeats(
   bookingId: string,
   requireOwnerId?: string
@@ -134,7 +143,6 @@ export async function cancelBookingAndRestoreSeats(
     filter.userId = requireOwnerId;
   }
 
-  // Atomic conditional update taaki concurrent double-cancel request se seats do baar add na hon
   const cancelledBooking = await BookingModel.findOneAndUpdate(
     filter,
     { $set: { status: "cancelled" } },
@@ -144,11 +152,6 @@ export async function cancelBookingAndRestoreSeats(
   if (!cancelledBooking) {
     return { ok: false, status: 400, error: "Booking cancel nahi ho saki." };
   }
-
-  // Cancel hone par booked seats flight me wapas add karte hain
-  await FlightModel.findByIdAndUpdate(cancelledBooking.flightId, {
-    $inc: { seatsAvailable: cancelledBooking.seats },
-  });
 
   return { ok: true, status: 200, booking: cancelledBooking };
 }

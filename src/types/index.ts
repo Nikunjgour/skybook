@@ -14,6 +14,9 @@ export interface User {
 // Ye type flight ka operational status define karta hai
 export type FlightStatus = "scheduled" | "cancelled";
 
+// Ye type flight ke schedule mode ko define karta hai ("daily" recurring ya "special" one-time date)
+export type FlightScheduleType = "daily" | "special";
+
 // Ye type har flight ke data structure ko define karta hai
 export interface Flight {
   id: string;
@@ -27,16 +30,18 @@ export interface Flight {
   departureTime: string;
   arrivalTime: string;
   duration?: string;
-  date: string;
+  scheduleType: FlightScheduleType;
+  operatingDays: number[];
+  date?: string | null;
+  displayDate?: string | null;
   price: number;
-  seatsTotal?: number;
+  seatsTotal: number;
   seatsAvailable: number;
   status?: FlightStatus;
 }
 
-// Ye type admin flights table me flight ke saath booked seats count bhi rakhta hai
+// Ye type admin flights table me flight ke saath date-wise booked seats count bhi rakhta hai
 export interface AdminFlight extends Flight {
-  seatsTotal: number;
   bookedSeats: number;
   status: FlightStatus;
 }
@@ -44,14 +49,14 @@ export interface AdminFlight extends Flight {
 // Ye type booking ka current status batata hai
 export type BookingStatus = "confirmed" | "cancelled";
 
-// Ye type user ki ek flight booking aur populated flight data ko represent karta hai
+// Ye type user ki ek flight booking (specific travelDate ke saath) aur populated flight data ko represent karta hai
 export interface Booking {
   id: string;
   userId: string;
   flightId: string;
   passengerName: string;
+  travelDate: string;
   seats: number;
-  seatLabel?: string;
   totalPrice: number;
   bookingCode?: string;
   status: BookingStatus;

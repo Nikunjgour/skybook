@@ -64,6 +64,50 @@ export const POPULAR_DESTINATIONS: PopularDestination[] = [
   },
 ];
 
+// Ye mapping 0-6 weekday numbers ko short readable day labels me convert karne ke liye hai (0 = Sun)
+export const WEEKDAY_LABELS: Array<{ day: number; short: string; label: string }> = [
+  { day: 1, short: "Mon", label: "Monday" },
+  { day: 2, short: "Tue", label: "Tuesday" },
+  { day: 3, short: "Wed", label: "Wednesday" },
+  { day: 4, short: "Thu", label: "Thursday" },
+  { day: 5, short: "Fri", label: "Friday" },
+  { day: 6, short: "Sat", label: "Saturday" },
+  { day: 0, short: "Sun", label: "Sunday" },
+];
+
+const SHORT_DAY_BY_INDEX = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+// Ye helper operatingDays array (0-6) ko readable summary ("Every day", "Mon–Fri", "Mon, Wed, Fri") me format karta hai. Input: operatingDays number[]. Output: string.
+export function formatOperatingDays(operatingDays: number[]): string {
+  const unique = Array.from(new Set(operatingDays)).filter(
+    (d) => d >= 0 && d <= 6
+  );
+  if (unique.length === 7) return "Daily";
+
+  const sortedMonFirst = [...unique].sort((a, b) => {
+    const orderA = a === 0 ? 7 : a;
+    const orderB = b === 0 ? 7 : b;
+    return orderA - orderB;
+  });
+
+  if (
+    sortedMonFirst.length === 5 &&
+    sortedMonFirst.every((d, i) => d === i + 1)
+  ) {
+    return "Mon–Fri";
+  }
+
+  if (
+    sortedMonFirst.length === 2 &&
+    sortedMonFirst[0] === 6 &&
+    sortedMonFirst[1] === 0
+  ) {
+    return "Sat–Sun";
+  }
+
+  return sortedMonFirst.map((d) => SHORT_DAY_BY_INDEX[d]).join(", ");
+}
+
 // Ye helper multiple Tailwind class names ko safely merge karta hai. Input: string/falsy class args. Output: single space-separated className string.
 export function cn(...classes: Array<string | undefined | false | null>): string {
   return classes.filter(Boolean).join(" ");
@@ -101,6 +145,39 @@ export function getTodayDateString(): string {
   const month = String(now.getMonth() + 1).padStart(2, "0");
   const day = String(now.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
+}
+
+// Ye function YYYY-MM-DD date string ka UTC weekday number (0=Sun..6=Sat) return karta hai. Input: dateStr "YYYY-MM-DD". Output: weekday number 0..6.
+export function getWeekdayFromDateString(dateStr: string): number {
+  const [year, month, day] = dateStr.split("-").map(Number);
+  if (!year || !month || !day) return -1;
+  return new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+}
+
+// Ye function client-side daily flight ke liye aane wali operating dates (next maxDays din tak) generate karta hai. Input: operatingDays, count, maxDays. Output: YYYY-MM-DD array.
+export function getClientOperatingDates(
+  operatingDays: number[],
+  count = 60,
+  maxDays = 60
+): string[] {
+  const validDays = new Set(operatingDays);
+  if (validDays.size === 0) return [];
+
+  const todayStr = getTodayDateString();
+  const [y, m, d] = todayStr.split("-").map(Number);
+  const dates: string[] = [];
+
+  for (let offset = 0; offset < maxDays && dates.length < count; offset += 1) {
+    const dt = new Date(Date.UTC(y, m - 1, d + offset));
+    if (validDays.has(dt.getUTCDay())) {
+      const yy = dt.getUTCFullYear();
+      const mm = String(dt.getUTCMonth() + 1).padStart(2, "0");
+      const dd = String(dt.getUTCDate()).padStart(2, "0");
+      dates.push(`${yy}-${mm}-${dd}`);
+    }
+  }
+
+  return dates;
 }
 
 // Ye function 24-hour time string (e.g. "14:30") ko 12-hour AM/PM format me dikhata hai. Input: timeStr string. Output: "02:30 PM" format string.
