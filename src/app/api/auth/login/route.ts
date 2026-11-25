@@ -9,7 +9,7 @@ import {
   successResponse,
 } from "@/lib/api-response";
 
-// Ye POST handler email aur password verify karke user ko login karta hai aur httpOnly JWT cookie set karta hai. Input: JSON { email, password }. Output: 200 user object (bina passwordHash ke).
+// Ye POST handler email aur password verify karta hai, blocked account check karta hai aur role ke saath JWT cookie set karta hai. Input: JSON { email, password }. Output: 200 user object (bina passwordHash ke) ya 401/403 error.
 export async function POST(request: Request) {
   try {
     let body: unknown;
@@ -39,10 +39,20 @@ export async function POST(request: Request) {
       return errorResponse("Email ya password galat hai.", 401);
     }
 
+    // Blocked user ko login karne se rokte hain
+    if (user.isBlocked) {
+      return errorResponse(
+        "Aapka account admin dwara block kar diya gaya hai. Support se contact karein.",
+        403
+      );
+    }
+
     const userData = {
       id: user._id.toString(),
       name: user.name,
       email: user.email,
+      role: user.role,
+      isBlocked: user.isBlocked,
       createdAt: user.createdAt.toISOString(),
     };
 
@@ -50,6 +60,7 @@ export async function POST(request: Request) {
       userId: userData.id,
       email: userData.email,
       name: userData.name,
+      role: userData.role,
     });
 
     const response = successResponse({ user: userData }, 200);

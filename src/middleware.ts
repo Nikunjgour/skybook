@@ -1,20 +1,52 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { getAuthUserFromRequest } from "@/lib/auth";
+import { jwtVerify } from "jose";
 
-// Ye middleware /bookings routes ko protect karta hai; valid JWT cookie na hone par user ko /login par redirect karta hai. Input: incoming NextRequest. Output: NextResponse.next() ya /login redirect.
+const AUTH_COOKIE_NAME = "skybook_token";
+
+// Ye Edge-safe helper request cookie se JWT token verify karke userId aur role return karta hai. Input: NextRequest. Output: { userId, role } ya null.
+async function getMiddlewareSession(
+  request: NextRequest
+): Promise<{ userId: string; role: "user" | "admin" } | null> {
+  const token = request.cookies.get(AUTH_COOKIE_NAME)?.value;
+  const secret = process.env.JWT_SECRET;
+  if (!token || !secret) {
+    return null;
+  }
+
+  try {
+    const { payload } = await jwtVerify(
+      token,
+      new TextEncoder().encode(secret)
+    );
+    if (typeof payload.userId !== "string") {
+      return null;
+    }
+    const role = payload.role === "admin" ? "admin" : "user";
+    return { userId: payload.userId, role };
+  } catch {
+    return null;
+  }
+}
+
+// Ye middleware /bookings aur /admin routes ko protect karta hai; login nahi to /login aur admin nahi to Home redirect karta hai. Input: incoming NextRequest. Output: NextResponse.
 export async function middleware(request: NextRequest) {
-  const authUser = await getAuthUserFromRequest(request);
+  const { pathname } = request.nextUrl;
+  const session = await getMiddlewareSession(request);
 
-  if (!authUser) {
+  if (!session) {
     const loginUrl = new URL("/login", request.url);
-    loginUrl.searchParams.set("redirect", request.nextUrl.pathname);
+    loginUrl.searchParams.set("redirect", pathname);
     return NextResponse.redirect(loginUrl);
+  }
+
+  if (pathname.startsWith("/admin") && session.role !== "admin") {
+    return NextResponse.redirect(new URL("/", request.url));
   }
 
   return NextResponse.next();
 }
 
-// Ye matcher config batata hai ki middleware sirf /bookings aur uske sub-routes par chale
+// Ye matcher config batata hai ki middleware /bookings/* aur /admin/* routes par chale
 export const config = {
-  matcher: ["/bookings", "/bookings/:path*"],
+  matcher: ["/bookings", "/bookings/:path*", "/admin", "/admin/:path*"],
 };

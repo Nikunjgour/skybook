@@ -13,7 +13,7 @@ function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-// Ye GET handler query params (from, to, date, airline, minPrice, maxPrice) ke hisaab se flights filter karke return karta hai. Input: NextRequest URL searchParams. Output: 200 matching flights list.
+// Ye GET handler query params (from, to, date, airline, minPrice, maxPrice) ke hisaab se active scheduled flights filter karke return karta hai. Input: NextRequest URL searchParams. Output: 200 matching flights list.
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = request.nextUrl;
@@ -45,7 +45,10 @@ export async function GET(request: NextRequest) {
 
     await connectDB();
 
-    const filterConditions: Array<Record<string, unknown>> = [];
+    // Cancelled flights ko user search results me nahi dikhate
+    const filterConditions: Array<Record<string, unknown>> = [
+      { status: { $ne: "cancelled" } },
+    ];
 
     if (from) {
       const fromRegex = new RegExp(escapeRegex(from), "i");
@@ -77,8 +80,7 @@ export async function GET(request: NextRequest) {
       filterConditions.push({ price: priceFilter });
     }
 
-    const mongoQuery =
-      filterConditions.length > 0 ? { $and: filterConditions } : {};
+    const mongoQuery = { $and: filterConditions };
 
     const flights = await FlightModel.find(mongoQuery).sort({
       date: 1,
@@ -100,7 +102,9 @@ export async function GET(request: NextRequest) {
       arrivalTime: flight.arrivalTime,
       duration: flight.duration,
       price: flight.price,
+      seatsTotal: flight.seatsTotal ?? flight.seatsAvailable,
       seatsAvailable: flight.seatsAvailable,
+      status: flight.status ?? "scheduled",
     }));
 
     return successResponse({ flights: formattedFlights }, 200);

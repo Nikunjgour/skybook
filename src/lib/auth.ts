@@ -1,7 +1,10 @@
 import { cookies } from "next/headers";
 import type { NextRequest, NextResponse } from "next/server";
 import { SignJWT, jwtVerify } from "jose";
-import type { AuthTokenPayload } from "@/types";
+import type { AuthTokenPayload, UserRole } from "@/types";
+import { connectDB } from "@/lib/db";
+import UserModel, { type IUser } from "@/models/User";
+import { errorResponse } from "@/lib/api-response";
 
 // Ye cookie naam poore app me JWT session token store karne ke liye use hota hai
 export const AUTH_COOKIE_NAME = "skybook_token";
@@ -18,7 +21,7 @@ function getJwtSecretKey(): Uint8Array {
   return new TextEncoder().encode(secret);
 }
 
-// Ye function user details ke liye 7 din valid HS256 JWT token generate karta hai. Input: AuthTokenPayload. Output: signed JWT string.
+// Ye function user details aur role ke liye 7 din valid HS256 JWT token generate karta hai. Input: AuthTokenPayload. Output: signed JWT string.
 export async function signAuthToken(
   payload: AuthTokenPayload
 ): Promise<string> {
@@ -27,6 +30,7 @@ export async function signAuthToken(
     userId: payload.userId,
     email: payload.email,
     name: payload.name,
+    role: payload.role,
   })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
@@ -34,7 +38,7 @@ export async function signAuthToken(
     .sign(secretKey);
 }
 
-// Ye function JWT token verify karke payload return karta hai ya invalid hone par null deta hai. Input: token string. Output: AuthTokenPayload ya null.
+// Ye function JWT token verify karke payload (role ke saath) return karta hai ya invalid hone par null deta hai. Input: token string. Output: AuthTokenPayload ya null.
 export async function verifyAuthToken(
   token: string
 ): Promise<AuthTokenPayload | null> {
@@ -50,10 +54,13 @@ export async function verifyAuthToken(
       return null;
     }
 
+    const role: UserRole = payload.role === "admin" ? "admin" : "user";
+
     return {
       userId: payload.userId,
       email: payload.email,
       name: payload.name,
+      role,
     };
   } catch {
     return null;
@@ -96,7 +103,7 @@ export async function getCurrentUser(): Promise<AuthTokenPayload | null> {
   return verifyAuthToken(token);
 }
 
-// Ye helper middleware/request object ke cookies se auth user verify karta hai. Input: NextRequest. Output: AuthTokenPayload ya null.
+// Ye helper request object ke cookies se auth user verify karta hai. Input: NextRequest. Output: AuthTokenPayload ya null.
 export async function getAuthUserFromRequest(
   request: NextRequest
 ): Promise<AuthTokenPayload | null> {
@@ -105,4 +112,48 @@ export async function getAuthUserFromRequest(
     return null;
   }
   return verifyAuthToken(token);
+}
+
+export type AdminGuardResult =
+  | { ok: true; admin: IUser }
+  | { ok: false; response: NextResponse };
+
+// Ye helper admin APIs me JWT verify karke database se fresh role aur block status check karta hai. Input: koi nahi. Output: AdminGuardResult (admin IUser ya 401/403 NextResponse).
+export async function requireAdmin(): Promise<AdminGuardResult> {
+  const authPayload = await getCurrentUser();
+  if (!authPayload) {
+    return {
+      ok: false,
+      response: errorResponse("Authentication zaruri hai.", 401),
+    };
+  }
+
+  await connectDB();
+
+  const dbUser = await UserModel.findById(authPayload.userId);
+  if (!dbUser) {
+    return {
+      ok: false,
+      response: errorResponse("User session valid nahi hai.", 401),
+    };
+  }
+
+  if (dbUser.isBlocked) {
+    return {
+      ok: false,
+      response: errorResponse("Aapka account block kar diya gaya hai.", 403),
+    };
+  }
+
+  if (dbUser.role !== "admin") {
+    return {
+      ok: false,
+      response: errorResponse(
+        "Access denied: Sirf admin hi is action ko perform kar sakta hai.",
+        403
+      ),
+    };
+  }
+
+  return { ok: true, admin: dbUser };
 }

@@ -1,8 +1,8 @@
 import mongoose from "mongoose";
 import type { NextRequest } from "next/server";
 import { connectDB } from "@/lib/db";
-import BookingModel from "@/models/Booking";
-import FlightModel, { type IFlight } from "@/models/Flight";
+import BookingModel, { cancelBookingAndRestoreSeats } from "@/models/Booking";
+import { type IFlight } from "@/models/Flight";
 import { getCurrentUser } from "@/lib/auth";
 import {
   errorResponse,
@@ -85,7 +85,9 @@ export async function GET(
                 arrivalTime: populated.arrivalTime,
                 duration: populated.duration,
                 price: populated.price,
+                seatsTotal: populated.seatsTotal ?? populated.seatsAvailable,
                 seatsAvailable: populated.seatsAvailable,
+                status: populated.status ?? "scheduled",
               }
             : null,
         },
@@ -97,7 +99,7 @@ export async function GET(
   }
 }
 
-// Ye PATCH handler user ki apni confirmed booking ko cancel karta hai aur flight ki seats wapas add karta hai. Input: route param id aur auth cookie. Output: 200 updated booking ya 400/401/403/404 error.
+// Ye PATCH handler shared cancelBookingAndRestoreSeats helper se user ki apni confirmed booking cancel karta hai. Input: route param id aur auth cookie. Output: 200 updated booking ya 400/401/403/404 error.
 export async function PATCH(
   _request: NextRequest,
   context: BookingRouteContext
@@ -109,41 +111,17 @@ export async function PATCH(
     }
 
     const { id } = await context.params;
-    if (!mongoose.Types.ObjectId.isValid(id)) {
-      return errorResponse("Invalid booking ID format.", 400);
-    }
-
     await connectDB();
 
-    const existingBooking = await BookingModel.findById(id);
-    if (!existingBooking) {
-      return errorResponse("Booking nahi mili.", 404);
+    const result = await cancelBookingAndRestoreSeats(id, authUser.userId);
+    if (!result.ok || !result.booking) {
+      return errorResponse(
+        result.error ?? "Booking cancel nahi ho saki.",
+        result.status
+      );
     }
 
-    // Ownership check: sirf booking ka owner hi cancel kar sake
-    if (existingBooking.userId.toString() !== authUser.userId) {
-      return errorResponse("Aap sirf apni booking cancel kar sakte hain.", 403);
-    }
-
-    if (existingBooking.status === "cancelled") {
-      return errorResponse("Ye booking pehle hi cancel ho chuki hai.", 400);
-    }
-
-    // Atomic conditional update taaki double-cancel request se seats do baar add na hon
-    const cancelledBooking = await BookingModel.findOneAndUpdate(
-      { _id: id, userId: authUser.userId, status: "confirmed" },
-      { $set: { status: "cancelled" } },
-      { returnDocument: "after" }
-    );
-
-    if (!cancelledBooking) {
-      return errorResponse("Booking cancel nahi ho saki.", 400);
-    }
-
-    // Cancel hone par booked seats flight me wapas add karte hain
-    await FlightModel.findByIdAndUpdate(cancelledBooking.flightId, {
-      $inc: { seatsAvailable: cancelledBooking.seats },
-    });
+    const cancelledBooking = result.booking;
 
     return successResponse(
       {

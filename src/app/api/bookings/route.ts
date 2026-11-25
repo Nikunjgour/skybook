@@ -66,7 +66,9 @@ export async function GET() {
               arrivalTime: populated.arrivalTime,
               duration: populated.duration,
               price: populated.price,
+              seatsTotal: populated.seatsTotal ?? populated.seatsAvailable,
               seatsAvailable: populated.seatsAvailable,
+              status: populated.status ?? "scheduled",
             }
           : null,
       };
@@ -106,9 +108,13 @@ export async function POST(request: Request) {
 
     await connectDB();
 
-    // Atomic update se race condition ke bina check karte hain ki enough seats hain aur seats kam karte hain
+    // Atomic update se race condition ke bina check karte hain ki flight scheduled hai aur enough seats hain
     const updatedFlight = await FlightModel.findOneAndUpdate(
-      { _id: flightId, seatsAvailable: { $gte: seats } },
+      {
+        _id: flightId,
+        status: { $ne: "cancelled" },
+        seatsAvailable: { $gte: seats },
+      },
       { $inc: { seatsAvailable: -seats } },
       { returnDocument: "after" }
     );
@@ -117,6 +123,9 @@ export async function POST(request: Request) {
       const existingFlight = await FlightModel.findById(flightId);
       if (!existingFlight) {
         return errorResponse("Flight nahi mili.", 404);
+      }
+      if (existingFlight.status === "cancelled") {
+        return errorResponse("Ye flight cancel ho chuki hai.", 400);
       }
       return errorResponse(
         `Sirf ${existingFlight.seatsAvailable} seats available hain.`,
@@ -164,7 +173,10 @@ export async function POST(request: Request) {
               arrivalTime: updatedFlight.arrivalTime,
               duration: updatedFlight.duration,
               price: updatedFlight.price,
+              seatsTotal:
+                updatedFlight.seatsTotal ?? updatedFlight.seatsAvailable,
               seatsAvailable: updatedFlight.seatsAvailable,
+              status: updatedFlight.status ?? "scheduled",
             },
           },
         },

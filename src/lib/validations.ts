@@ -57,6 +57,147 @@ export const createBookingSchema = z.object({
     .max(9, "Ek booking me maximum 9 seats allowed hain."),
 });
 
+// Ye helper HH:MM string ko minutes me convert karta hai taaki arrival > departure validate ho sake. Input: HH:MM time string. Output: total minutes number.
+function timeToMinutes(timeStr: string): number {
+  const [hours, minutes] = timeStr.split(":").map(Number);
+  return hours * 60 + minutes;
+}
+
+const TIME_REGEX = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
+// Ye Zod schema Admin Flight create/edit ke fields (route, timings, price, seatsTotal) validate karta hai
+export const adminFlightSchema = z
+  .object({
+    airline: z
+      .string()
+      .trim()
+      .min(2, "Airline naam kam se kam 2 characters ka hona chahiye."),
+    airlineCode: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .min(2, "Airline code 2-3 characters ka hona chahiye.")
+      .max(4, "Airline code 4 characters se zyada nahi ho sakta.")
+      .optional(),
+    flightNumber: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .min(3, "Flight number kam se kam 3 characters ka hona chahiye."),
+    from: z.string().trim().min(2, "Origin city zaruri hai."),
+    fromCode: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .min(2, "Origin airport code 2-4 characters ka hona chahiye.")
+      .max(4)
+      .optional(),
+    to: z.string().trim().min(2, "Destination city zaruri hai."),
+    toCode: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .min(2, "Destination airport code 2-4 characters ka hona chahiye.")
+      .max(4)
+      .optional(),
+    date: z
+      .string()
+      .trim()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, "Date YYYY-MM-DD format me honi chahiye."),
+    departureTime: z
+      .string()
+      .trim()
+      .regex(TIME_REGEX, "Departure time HH:MM (24-hour) format me hona chahiye."),
+    arrivalTime: z
+      .string()
+      .trim()
+      .regex(TIME_REGEX, "Arrival time HH:MM (24-hour) format me hona chahiye."),
+    price: z
+      .number({ message: "Price ek valid number hona chahiye." })
+      .positive("Price 0 se zyada hona chahiye."),
+    seatsTotal: z
+      .number({ message: "Total seats ek valid number hona chahiye." })
+      .int("Total seats whole number hona chahiye.")
+      .min(1, "Total seats kam se kam 1 honi chahiye.")
+      .max(500, "Total seats 500 se zyada nahi ho sakti."),
+    status: z.enum(["scheduled", "cancelled"]).optional(),
+  })
+  .refine((data) => data.from.toLowerCase() !== data.to.toLowerCase(), {
+    message: "Origin aur destination ek hi city nahi ho sakte.",
+    path: ["to"],
+  })
+  .refine(
+    (data) =>
+      timeToMinutes(data.arrivalTime) > timeToMinutes(data.departureTime),
+    {
+      message: "Arrival time, departure time ke baad ka hona chahiye.",
+      path: ["arrivalTime"],
+    }
+  );
+
+// Ye Zod schema Admin Flight PATCH update me partial ya full fields + status validate karta hai
+export const adminFlightUpdateSchema = z.object({
+  airline: z.string().trim().min(2).optional(),
+  airlineCode: z.string().trim().toUpperCase().min(2).max(4).optional(),
+  flightNumber: z.string().trim().toUpperCase().min(3).optional(),
+  from: z.string().trim().min(2).optional(),
+  fromCode: z.string().trim().toUpperCase().min(2).max(4).optional(),
+  to: z.string().trim().min(2).optional(),
+  toCode: z.string().trim().toUpperCase().min(2).max(4).optional(),
+  date: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date YYYY-MM-DD format me honi chahiye.")
+    .optional(),
+  departureTime: z
+    .string()
+    .trim()
+    .regex(TIME_REGEX, "Departure time HH:MM format me hona chahiye.")
+    .optional(),
+  arrivalTime: z
+    .string()
+    .trim()
+    .regex(TIME_REGEX, "Arrival time HH:MM format me hona chahiye.")
+    .optional(),
+  price: z.number().positive("Price 0 se zyada hona chahiye.").optional(),
+  seatsTotal: z
+    .number()
+    .int("Total seats whole number hona chahiye.")
+    .min(1, "Total seats kam se kam 1 honi chahiye.")
+    .max(500)
+    .optional(),
+  status: z.enum(["scheduled", "cancelled"]).optional(),
+});
+
+// Ye Zod schema Admin Booking create request body (userId, flightId, passengerName, seats) validate karta hai
+export const adminCreateBookingSchema = z.object({
+  userId: z.string().trim().min(1, "User select karna zaruri hai."),
+  flightId: z.string().trim().min(1, "Flight select karna zaruri hai."),
+  passengerName: z
+    .string()
+    .trim()
+    .min(2, "Passenger name kam se kam 2 characters ka hona chahiye.")
+    .max(100),
+  seats: z
+    .number({ message: "Seats ek valid number hona chahiye." })
+    .int("Seats whole number hona chahiye.")
+    .min(1, "Kam se kam 1 seat book karni hogi.")
+    .max(9, "Ek booking me maximum 9 seats allowed hain."),
+});
+
+// Ye Zod schema Admin User update request body (role ya isBlocked) validate karta hai
+export const adminUpdateUserSchema = z
+  .object({
+    role: z.enum(["user", "admin"]).optional(),
+    isBlocked: z.boolean().optional(),
+  })
+  .refine(
+    (data) => data.role !== undefined || data.isBlocked !== undefined,
+    {
+      message: "Role ya block status me se kam se kam ek field zaruri hai.",
+    }
+  );
+
 // Ye helper Zod validation error se readable message nikalta hai. Input: ZodError. Output: pehle issue ka error message string.
 export function getZodErrorMessage(error: z.ZodError): string {
   const firstIssue = error.issues[0];

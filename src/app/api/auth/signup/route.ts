@@ -9,7 +9,7 @@ import {
   successResponse,
 } from "@/lib/api-response";
 
-// Ye POST handler naya user account banata hai, password hash karta hai aur JWT cookie set karta hai. Input: JSON { name, email, password }. Output: 201 created user (bina passwordHash ke).
+// Ye POST handler naya user account ("user" role ke saath) banata hai, password hash karta hai aur JWT cookie set karta hai. Input: JSON { name, email, password }. Output: 201 created user (bina passwordHash ke).
 export async function POST(request: Request) {
   try {
     let body: unknown;
@@ -40,12 +40,16 @@ export async function POST(request: Request) {
       name,
       email,
       passwordHash,
+      role: "user",
+      isBlocked: false,
     });
 
     const userData = {
       id: newUser._id.toString(),
       name: newUser.name,
       email: newUser.email,
+      role: newUser.role,
+      isBlocked: newUser.isBlocked,
       createdAt: newUser.createdAt.toISOString(),
     };
 
@@ -53,6 +57,7 @@ export async function POST(request: Request) {
       userId: userData.id,
       email: userData.email,
       name: userData.name,
+      role: userData.role,
     });
 
     const response = successResponse({ user: userData }, 201);
