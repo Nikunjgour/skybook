@@ -25,7 +25,7 @@ Work happens in 3 phases. **Only do the current phase.** Do not jump ahead.
 2. **Phase 2 – Database + Server:** MongoDB connection, Mongoose models, API route handlers, authentication, seed script.
 3. **Phase 3 – Integration:** Replace mock data with real API calls, protect routes, test the full flow, fix bugs.
 
-Current phase: **Phase 1 completed** (ready for Phase 2).
+Current phase: **Phase 2 completed** (ready for Phase 3).
 
 ## Pages / Routes
 
