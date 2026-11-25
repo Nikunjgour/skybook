@@ -1,10 +1,12 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import Link from "next/link";
-import { CheckCircle2, Ticket, UserCheck } from "lucide-react";
+import { useEffect, useState, type FormEvent } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { AlertCircle, CheckCircle2, Lock, UserCheck } from "lucide-react";
 import type { Flight } from "@/types";
-import { formatDate, formatPrice, formatTime } from "@/lib/utils";
+import { useAuth } from "@/context/AuthContext";
+import { ApiError, createBookingApi } from "@/lib/api-client";
+import { formatPrice } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
@@ -14,112 +16,83 @@ interface BookingFormProps {
   initialSeats?: number;
 }
 
-// Ye BookingForm component passenger details leta hai, total price calculate karta hai aur booking confirm karta hai
+// Ye BookingForm component passenger name, seats count aur live total price dikhata hai aur login check ke baad POST /api/bookings se booking confirm karta hai. Input: flight aur initialSeats. Output: booking form Card JSX.
 export function BookingForm({ flight, initialSeats = 1 }: BookingFormProps) {
-  const maxSeats = Math.max(1, Math.min(6, flight.seatsAvailable));
+  const router = useRouter();
+  const pathname = usePathname();
+  const { user, isLoading: authLoading } = useAuth();
+
+  const isSoldOut = flight.seatsAvailable <= 0;
+  const maxSeats = isSoldOut ? 1 : Math.min(9, flight.seatsAvailable);
   const safeInitialSeats = Math.min(maxSeats, Math.max(1, initialSeats));
 
   const [passengerName, setPassengerName] = useState("");
+  const [hasEditedName, setHasEditedName] = useState(false);
   const [seats, setSeats] = useState(safeInitialSeats);
   const [error, setError] = useState<string | null>(null);
+  const [apiError, setApiError] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [confirmedBookingId, setConfirmedBookingId] = useState<string | null>(
-    null
-  );
+
+  // Agar user logged in hai aur passenger name abhi edit nahi hua to user ka naam pre-fill karte hain
+  useEffect(() => {
+    if (user && !hasEditedName && !passengerName) {
+      setPassengerName(user.name);
+    }
+  }, [user, hasEditedName, passengerName]);
 
   const totalPrice = flight.price * seats;
 
-  // Ye function passenger name validate karke mock booking confirmation state set karta hai
-  function handleConfirmBooking(event: FormEvent<HTMLFormElement>) {
+  // Ye handler Confirm Booking click par login check karta hai, input validate karta hai aur POST /api/bookings call karta hai. Input: FormEvent. Output: Promise<void>.
+  async function handleConfirmBooking(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const trimmedName = passengerName.trim();
-
-    if (trimmedName.length < 2) {
-      setError("Please enter the full passenger name (at least 2 characters).");
-      return;
-    }
-
-    if (flight.seatsAvailable < seats) {
-      setError("Not enough seats available on this flight.");
-      return;
-    }
-
     setError(null);
+    setApiError(null);
+
+    if (isSoldOut) {
+      setApiError("Ye flight sold out ho chuki hai.");
+      return;
+    }
+
+    if (!authLoading && !user) {
+      const returnPath =
+        seats > 1 ? `${pathname}?passengers=${seats}` : pathname;
+      router.push(`/login?redirect=${encodeURIComponent(returnPath)}`);
+      return;
+    }
+
+    const trimmedName = passengerName.trim();
+    if (trimmedName.length < 2) {
+      setError("Passenger ka poora naam (kam se kam 2 characters) likhein.");
+      return;
+    }
+
+    if (seats > flight.seatsAvailable) {
+      setError(`Sirf ${flight.seatsAvailable} seats hi available hain.`);
+      return;
+    }
+
     setIsSubmitting(true);
 
-    setTimeout(() => {
+    try {
+      const data = await createBookingApi({
+        flightId: flight.id,
+        passengerName: trimmedName,
+        seats,
+      });
+
+      setSuccessMessage("Booking confirm ho gayi! E-ticket par ja rahe hain...");
+      router.push(`/bookings/${data.booking.id}?confirmed=1`);
+      router.refresh();
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setApiError(err.message);
+      } else {
+        setApiError("Booking confirm karte waqt network error aaya.");
+      }
+    } finally {
       setIsSubmitting(false);
-      setConfirmedBookingId("SB-849201");
-    }, 450);
-  }
-
-  if (confirmedBookingId) {
-    return (
-      <Card padding="lg" className="border-emerald-200 bg-emerald-50/40">
-        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700">
-          <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
-        </div>
-        <h2 className="mt-4 text-xl font-bold text-slate-900">
-          Booking Confirmed!
-        </h2>
-        <p className="mt-1 text-sm text-slate-600">
-          Your seat on {flight.airline} ({flight.flightNumber}) has been reserved.
-        </p>
-
-        <div className="mt-5 space-y-2.5 rounded-xl border border-emerald-200/80 bg-white p-4 text-sm">
-          <div className="flex justify-between">
-            <span className="text-slate-500">Booking ID</span>
-            <span className="font-mono font-bold text-slate-900">
-              {confirmedBookingId}
-            </span>
-          </div>
-          <div className="flex justify-between">
-            <span className="text-slate-500">Passenger</span>
-            <span className="font-semibold text-slate-900">
-              {passengerName.trim()}
-            </span>
-          </div>
-          <div className="flex justify-between">
-            <span className="text-slate-500">Route</span>
-            <span className="font-semibold text-slate-900">
-              {flight.fromCode} → {flight.toCode}
-            </span>
-          </div>
-          <div className="flex justify-between">
-            <span className="text-slate-500">Departure</span>
-            <span className="font-semibold text-slate-900">
-              {formatDate(flight.date)} · {formatTime(flight.departureTime)}
-            </span>
-          </div>
-          <div className="flex justify-between">
-            <span className="text-slate-500">Seats</span>
-            <span className="font-semibold text-slate-900">{seats}</span>
-          </div>
-          <div className="flex justify-between border-t border-slate-100 pt-2.5">
-            <span className="font-semibold text-slate-700">Total Fare</span>
-            <span className="text-base font-bold text-sky-700">
-              {formatPrice(totalPrice)}
-            </span>
-          </div>
-        </div>
-
-        <div className="mt-5 flex flex-col gap-2.5">
-          <Link
-            href={`/bookings/${confirmedBookingId}`}
-            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-sky-600 text-sm font-semibold text-white transition-colors hover:bg-sky-700"
-          >
-            <Ticket className="h-4 w-4" aria-hidden="true" />
-            View Ticket
-          </Link>
-          <Link
-            href="/bookings"
-            className="inline-flex h-11 w-full items-center justify-center rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50"
-          >
-            Go to My Bookings
-          </Link>
-        </div>
-      </Card>
-    );
+    }
   }
 
   return (
@@ -129,6 +102,26 @@ export function BookingForm({ flight, initialSeats = 1 }: BookingFormProps) {
         No payment required — review the fare and confirm your seat directly.
       </p>
 
+      {successMessage && (
+        <div
+          role="status"
+          className="mt-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-700"
+        >
+          <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>{successMessage}</span>
+        </div>
+      )}
+
+      {apiError && (
+        <div
+          role="alert"
+          className="mt-4 flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700"
+        >
+          <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>{apiError}</span>
+        </div>
+      )}
+
       <form onSubmit={handleConfirmBooking} className="mt-5 space-y-4">
         <Input
           label="Primary Passenger Name"
@@ -136,12 +129,14 @@ export function BookingForm({ flight, initialSeats = 1 }: BookingFormProps) {
           type="text"
           value={passengerName}
           onChange={(e) => {
+            setHasEditedName(true);
             setPassengerName(e.target.value);
             if (error) setError(null);
           }}
           placeholder="e.g. Aarav Sharma"
           leftIcon={<UserCheck className="h-4 w-4" />}
           error={error ?? undefined}
+          disabled={isSoldOut || isSubmitting}
           required
         />
 
@@ -155,8 +150,9 @@ export function BookingForm({ flight, initialSeats = 1 }: BookingFormProps) {
           <select
             id="booking-seats"
             value={seats}
+            disabled={isSoldOut || isSubmitting}
             onChange={(e) => setSeats(Number(e.target.value))}
-            className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
+            className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20 disabled:cursor-not-allowed disabled:bg-slate-50"
           >
             {Array.from({ length: maxSeats }, (_, index) => index + 1).map(
               (count) => (
@@ -189,14 +185,25 @@ export function BookingForm({ flight, initialSeats = 1 }: BookingFormProps) {
           </div>
         </div>
 
+        {!authLoading && !user && !isSoldOut && (
+          <p className="flex items-center gap-1.5 rounded-xl bg-sky-50 px-3.5 py-2 text-xs font-medium text-sky-800">
+            <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            Booking confirm karne par aapko pehle login page par bheja jayega.
+          </p>
+        )}
+
         <Button
           type="submit"
           size="lg"
           fullWidth
           isLoading={isSubmitting}
-          disabled={flight.seatsAvailable === 0}
+          disabled={isSoldOut}
         >
-          {flight.seatsAvailable === 0 ? "Sold Out" : "Confirm Booking"}
+          {isSoldOut
+            ? "Sold Out"
+            : !authLoading && !user
+              ? "Login & Confirm Booking"
+              : "Confirm Booking"}
         </Button>
 
         <p className="text-center text-xs text-slate-400">
