@@ -18,6 +18,7 @@ export interface Flight {
   toCode: string;
   departureTime: string;
   arrivalTime: string;
+  duration?: string;
   date: string;
   price: number;
   seatsAvailable: number;
@@ -35,6 +36,7 @@ export interface Booking {
   seats: number;
   seatLabel: string;
   totalPrice: number;
+  bookingCode?: string;
   status: BookingStatus;
   createdAt: string;
 }
@@ -58,4 +60,23 @@ export interface FlightSearchParams {
   to?: string;
   date?: string;
   passengers?: number;
+}
+
+// Ye type JWT token ke andar store hone wale authenticated user payload ko define karta hai
+export interface AuthTokenPayload {
+  userId: string;
+  email: string;
+  name: string;
+}
+
+// Ye generic type successful API JSON response ke structure ko define karta hai
+export interface ApiSuccessResponse<T> {
+  success: true;
+  data: T;
+}
+
+// Ye type failed API JSON response ke structure ko define karta hai
+export interface ApiErrorResponse {
+  success: false;
+  error: string;
 }
