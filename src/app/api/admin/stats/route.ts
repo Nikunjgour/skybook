@@ -73,10 +73,16 @@ export async function GET() {
 
       return {
         id: booking._id.toString(),
-        userId: userDoc ? userDoc._id.toString() : booking.userId.toString(),
+        userId: userDoc
+          ? userDoc._id.toString()
+          : booking.userId
+            ? booking.userId.toString()
+            : "",
         flightId: flightDoc
           ? flightDoc._id.toString()
-          : booking.flightId.toString(),
+          : booking.flightId
+            ? booking.flightId.toString()
+            : "",
         passengerName: booking.passengerName,
         seats: booking.seats,
         totalPrice: booking.totalPrice,

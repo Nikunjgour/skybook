@@ -69,8 +69,12 @@ export async function GET(
       const userDoc = isPopulatedUser(booking.userId) ? booking.userId : null;
       return {
         id: booking._id.toString(),
-        userId: userDoc ? userDoc._id.toString() : booking.userId.toString(),
-        flightId: booking.flightId.toString(),
+        userId: userDoc
+          ? userDoc._id.toString()
+          : booking.userId
+            ? booking.userId.toString()
+            : "",
+        flightId: booking.flightId ? booking.flightId.toString() : "",
         passengerName: booking.passengerName,
         seats: booking.seats,
         totalPrice: booking.totalPrice,
