@@ -1,3 +1,4 @@
+import dns from "node:dns";
 import mongoose from "mongoose";
 
 // Ye interface development hot-reload ke dauran MongoDB connection aur pending promise cache karne ke liye hai
@@ -34,12 +35,17 @@ export async function connectDB(): Promise<typeof mongoose> {
     );
   }
 
+  // Windows par kuch ISP/local DNS resolvers mongodb+srv SRV lookup reject karte hain, isliye public DNS fallback set karte hain
+  if (mongoUri.startsWith("mongodb+srv://")) {
+    dns.setServers(["8.8.8.8", "1.1.1.1"]);
+  }
+
   // Agar connection promise pehle se chal raha hai to naya connection start karne ki jagah wahi reuse karte hain
   if (!cached.promise) {
     cached.promise = mongoose
       .connect(mongoUri, {
         bufferCommands: false,
-        serverSelectionTimeoutMS: 5000,
+        serverSelectionTimeoutMS: 8000,
       })
       .then((mongooseInstance) => mongooseInstance);
   }
