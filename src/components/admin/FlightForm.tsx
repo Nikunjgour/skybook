@@ -1,14 +1,19 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { AlertCircle, X } from "lucide-react";
-import type { AdminFlight, FlightStatus } from "@/types";
+import { useState, useSyncExternalStore, type FormEvent } from "react";
+import { AlertCircle, Calendar, Repeat, X } from "lucide-react";
+import type { AdminFlight, FlightScheduleType, FlightStatus } from "@/types";
 import {
   ApiError,
   createAdminFlightApi,
   updateAdminFlightApi,
 } from "@/lib/api-client";
-import { POPULAR_CITIES } from "@/lib/utils";
+import {
+  POPULAR_CITIES,
+  WEEKDAY_LABELS,
+  cn,
+  getTodayDateString,
+} from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
@@ -19,19 +24,40 @@ interface FlightFormProps {
   onSaved: (flight: AdminFlight, mode: "create" | "edit") => void;
 }
 
+const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
+const WEEKDAYS = [1, 2, 3, 4, 5];
+const WEEKENDS = [0, 6];
+const EMPTY_SUBSCRIBE = () => () => {};
+
 // Ye helper HH:MM string ko minutes me convert karta hai client validation ke liye. Input: HH:MM string. Output: minutes number.
 function toMinutes(timeStr: string): number {
   const [h, m] = timeStr.split(":").map(Number);
   return h * 60 + m;
 }
 
-// Ye FlightForm modal component admin ko nayi flight add karne ya existing flight edit karne deta hai full validations ke saath. Input: initialFlight, onClose, onSaved. Output: modal form JSX.
+// Ye FlightForm modal component admin ko Daily (operating days ke saath) ya Special (specific date ke saath) flight add aur edit karne deta hai. Input: initialFlight, onClose, onSaved. Output: modal form JSX.
 export function FlightForm({
   initialFlight = null,
   onClose,
   onSaved,
 }: FlightFormProps) {
   const isEditMode = Boolean(initialFlight);
+  const todayDate = useSyncExternalStore(
+    EMPTY_SUBSCRIBE,
+    getTodayDateString,
+    () => ""
+  );
+
+  const [scheduleType, setScheduleType] = useState<FlightScheduleType>(
+    initialFlight?.scheduleType ?? "daily"
+  );
+  const [operatingDays, setOperatingDays] = useState<number[]>(
+    initialFlight?.scheduleType === "daily" &&
+      initialFlight.operatingDays.length > 0
+      ? initialFlight.operatingDays
+      : ALL_DAYS
+  );
+  const [date, setDate] = useState(initialFlight?.date ?? "");
 
   const [airline, setAirline] = useState(initialFlight?.airline ?? "");
   const [airlineCode, setAirlineCode] = useState(
@@ -44,7 +70,6 @@ export function FlightForm({
   const [fromCode, setFromCode] = useState(initialFlight?.fromCode ?? "");
   const [to, setTo] = useState(initialFlight?.to ?? "");
   const [toCode, setToCode] = useState(initialFlight?.toCode ?? "");
-  const [date, setDate] = useState(initialFlight?.date ?? "");
   const [departureTime, setDepartureTime] = useState(
     initialFlight?.departureTime ?? "09:00"
   );
@@ -64,7 +89,14 @@ export function FlightForm({
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Ye handler flight fields client-side validate karke create ya update admin API call karta hai. Input: FormEvent. Output: Promise<void>.
+  // Ye function Daily schedule me kisi ek weekday checkbox ko toggle karta hai. Input: weekday number (0-6). Output: void.
+  function toggleDay(day: number) {
+    setOperatingDays((prev) =>
+      prev.includes(day) ? prev.filter((d) => d !== day) : [...prev, day]
+    );
+  }
+
+  // Ye handler flight fields aur scheduleType validate karke create ya update admin API call karta hai. Input: FormEvent. Output: Promise<void>.
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
@@ -89,9 +121,20 @@ export function FlightForm({
       return;
     }
 
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-      setError("Valid flight date select karein.");
+    if (scheduleType === "daily" && operatingDays.length === 0) {
+      setError("Daily flight ke liye kam se kam ek operating day chunein.");
       return;
+    }
+
+    if (scheduleType === "special") {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+        setError("Special flight ke liye valid date select karein.");
+        return;
+      }
+      if (!isEditMode && todayDate && date < todayDate) {
+        setError("Special flight ki date aaj ya aane wale din ki honi chahiye.");
+        return;
+      }
     }
 
     if (toMinutes(arrivalTime) <= toMinutes(departureTime)) {
@@ -109,25 +152,22 @@ export function FlightForm({
       return;
     }
 
-    if (initialFlight && numSeats < initialFlight.bookedSeats) {
-      setError(
-        `Total seats pehle se booked seats (${initialFlight.bookedSeats}) se kam nahi ho sakti.`
-      );
-      return;
-    }
-
     setIsSubmitting(true);
 
     try {
       const payload = {
         airline: airline.trim(),
-        airlineCode: airlineCode.trim() ? airlineCode.trim().toUpperCase() : undefined,
+        airlineCode: airlineCode.trim()
+          ? airlineCode.trim().toUpperCase()
+          : undefined,
         flightNumber: flightNumber.trim().toUpperCase(),
         from: trimmedFrom,
         fromCode: fromCode.trim() ? fromCode.trim().toUpperCase() : undefined,
         to: trimmedTo,
         toCode: toCode.trim() ? toCode.trim().toUpperCase() : undefined,
-        date,
+        scheduleType,
+        operatingDays: scheduleType === "daily" ? operatingDays : [],
+        date: scheduleType === "special" ? date : undefined,
         departureTime,
         arrivalTime,
         price: numPrice,
@@ -171,8 +211,8 @@ export function FlightForm({
             </h2>
             <p className="text-xs text-slate-500">
               {isEditMode
-                ? `Booked seats: ${initialFlight?.bookedSeats ?? 0} (total seats isse kam nahi ho sakti)`
-                : "Nayi flight schedule aur fare enter karein"}
+                ? "Schedule type, timings, fare ya total seats update karein"
+                : "Schedule type (Daily / Special), route aur fare enter karein"}
             </p>
           </div>
           <button
@@ -204,6 +244,111 @@ export function FlightForm({
         </datalist>
 
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+          <div className="space-y-2 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4">
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Schedule Type
+            </p>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setScheduleType("daily")}
+                className={cn(
+                  "flex cursor-pointer items-center justify-center gap-2 rounded-xl border px-3.5 py-2.5 text-sm font-semibold transition-all",
+                  scheduleType === "daily"
+                    ? "border-sky-600 bg-sky-600 text-white shadow-sm"
+                    : "border-slate-200 bg-white text-slate-700 hover:border-sky-300"
+                )}
+              >
+                <Repeat className="h-4 w-4" aria-hidden="true" />
+                Daily / Regular
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setScheduleType("special")}
+                className={cn(
+                  "flex cursor-pointer items-center justify-center gap-2 rounded-xl border px-3.5 py-2.5 text-sm font-semibold transition-all",
+                  scheduleType === "special"
+                    ? "border-sky-600 bg-sky-600 text-white shadow-sm"
+                    : "border-slate-200 bg-white text-slate-700 hover:border-sky-300"
+                )}
+              >
+                <Calendar className="h-4 w-4" aria-hidden="true" />
+                Special (One-time)
+              </button>
+            </div>
+
+            {scheduleType === "daily" ? (
+              <div className="mt-3 space-y-2.5 pt-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-semibold text-slate-700">
+                    Operating Days
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setOperatingDays(ALL_DAYS)}
+                      className="cursor-pointer rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:border-sky-300 hover:text-sky-700"
+                    >
+                      Every day
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setOperatingDays(WEEKDAYS)}
+                      className="cursor-pointer rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:border-sky-300 hover:text-sky-700"
+                    >
+                      Weekdays
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setOperatingDays(WEEKENDS)}
+                      className="cursor-pointer rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:border-sky-300 hover:text-sky-700"
+                    >
+                      Weekends
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
+                  {WEEKDAY_LABELS.map((item) => {
+                    const active = operatingDays.includes(item.day);
+                    return (
+                      <label
+                        key={item.day}
+                        className={cn(
+                          "flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-semibold transition-colors",
+                          active
+                            ? "border-sky-500 bg-sky-50 text-sky-700"
+                            : "border-slate-200 bg-white text-slate-500 hover:border-slate-300"
+                        )}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={active}
+                          onChange={() => toggleDay(item.day)}
+                          className="sr-only"
+                        />
+                        {item.short}
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : (
+              <div className="mt-3 pt-2">
+                <Input
+                  label="Special Flight Date"
+                  name="date"
+                  type="date"
+                  min={!isEditMode && todayDate ? todayDate : undefined}
+                  value={date}
+                  onChange={(e) => setDate(e.target.value)}
+                  required
+                />
+              </div>
+            )}
+          </div>
+
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <Input
               label="Airline"
@@ -251,7 +396,7 @@ export function FlightForm({
               placeholder="DEL"
               maxLength={4}
             />
-            <div className="sm:col-span-1" />
+            <div className="hidden sm:block" />
             <div className="sm:col-span-2">
               <Input
                 label="To City"
@@ -273,15 +418,7 @@ export function FlightForm({
             />
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <Input
-              label="Flight Date"
-              name="date"
-              type="date"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              required
-            />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Input
               label="Departure Time"
               name="departureTime"
@@ -312,10 +449,10 @@ export function FlightForm({
               required
             />
             <Input
-              label="Total Seats"
+              label="Total Seats (per date)"
               name="seatsTotal"
               type="number"
-              min={initialFlight ? Math.max(1, initialFlight.bookedSeats) : 1}
+              min={1}
               max={500}
               value={seatsTotal}
               onChange={(e) => setSeatsTotal(e.target.value)}

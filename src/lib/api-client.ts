@@ -6,6 +6,7 @@ import type {
   ApiSuccessResponse,
   Booking,
   Flight,
+  FlightScheduleType,
   FlightStatus,
   PaginationMeta,
   User,
@@ -157,13 +158,20 @@ export function searchFlightsApi(params: {
   );
 }
 
-// Ye function flight ID ke basis par GET /api/flights/[id] se ek flight ki detail lata hai. Input: flight id string. Output: { flight }.
-export function getFlightByIdApi(id: string): Promise<{ flight: Flight }> {
-  return apiFetch<{ flight: Flight }>(`/api/flights/${encodeURIComponent(id)}`, {
-    method: "GET",
-    redirectOnUnauthorized: false,
-    cache: "no-store",
-  });
+// Ye function flight ID aur optional travel date ke basis par GET /api/flights/[id] se ek flight ki detail aur date-wise availability lata hai. Input: flight id aur optional date string. Output: { flight, runsOnSelectedDate }.
+export function getFlightByIdApi(
+  id: string,
+  date?: string
+): Promise<{ flight: Flight; runsOnSelectedDate: boolean }> {
+  const qs = date ? `?date=${encodeURIComponent(date)}` : "";
+  return apiFetch<{ flight: Flight; runsOnSelectedDate: boolean }>(
+    `/api/flights/${encodeURIComponent(id)}${qs}`,
+    {
+      method: "GET",
+      redirectOnUnauthorized: false,
+      cache: "no-store",
+    }
+  );
 }
 
 // Ye function logged-in user ki saari bookings GET /api/bookings se fetch karta hai. Input: koi nahi. Output: { bookings }.
@@ -185,10 +193,11 @@ export function getBookingByIdApi(id: string): Promise<{ booking: Booking }> {
   );
 }
 
-// Ye function nayi ticket book karne ke liye POST /api/bookings call karta hai. Input: { flightId, passengerName, seats }. Output: { booking }.
+// Ye function nayi ticket book karne ke liye POST /api/bookings (travelDate ke saath) call karta hai. Input: { flightId, passengerName, travelDate, seats }. Output: { booking }.
 export function createBookingApi(payload: {
   flightId: string;
   passengerName: string;
+  travelDate: string;
   seats: number;
 }): Promise<{ booking: Booking }> {
   return apiFetch<{ booking: Booking }>("/api/bookings", {
@@ -217,16 +226,20 @@ export function getAdminStatsApi(): Promise<{ stats: AdminStats }> {
   });
 }
 
-// Ye function admin flights table ke liye paginated/filtered flights GET /api/admin/flights se lata hai. Input: search, status, page, limit. Output: { flights, pagination }.
+// Ye function admin flights table ke liye paginated/filtered flights GET /api/admin/flights se lata hai. Input: search, status, scheduleType, page, limit. Output: { flights, pagination }.
 export function getAdminFlightsApi(params: {
   search?: string;
   status?: string;
+  scheduleType?: string;
   page?: number;
   limit?: number;
 }): Promise<{ flights: AdminFlight[]; pagination: PaginationMeta }> {
   const query = new URLSearchParams();
   if (params.search) query.set("search", params.search);
   if (params.status && params.status !== "all") query.set("status", params.status);
+  if (params.scheduleType && params.scheduleType !== "all") {
+    query.set("scheduleType", params.scheduleType);
+  }
   if (params.page) query.set("page", String(params.page));
   if (params.limit) query.set("limit", String(params.limit));
 
@@ -248,7 +261,9 @@ export interface AdminFlightPayload {
   fromCode?: string;
   to: string;
   toCode?: string;
-  date: string;
+  scheduleType: FlightScheduleType;
+  operatingDays: number[];
+  date?: string;
   departureTime: string;
   arrivalTime: string;
   price: number;
@@ -256,7 +271,7 @@ export interface AdminFlightPayload {
   status?: FlightStatus;
 }
 
-// Ye function nayi flight create karne ke liye POST /api/admin/flights call karta hai. Input: AdminFlightPayload. Output: { flight }.
+// Ye function nayi Daily ya Special flight create karne ke liye POST /api/admin/flights call karta hai. Input: AdminFlightPayload. Output: { flight }.
 export function createAdminFlightApi(
   payload: AdminFlightPayload
 ): Promise<{ flight: AdminFlight }> {
@@ -290,17 +305,26 @@ export function deleteAdminFlightApi(id: string): Promise<{ message: string }> {
   );
 }
 
-// Ye function ek flight ki seats details aur uski saari bookings GET /api/admin/flights/[id] se fetch karta hai. Input: flight id. Output: { flight, bookings }.
+// Ye function ek flight ki selected date par seats details aur us date ki bookings GET /api/admin/flights/[id] se fetch karta hai. Input: flight id aur optional date string. Output: { flight, selectedDate, runsOnSelectedDate, bookings }.
 export function getAdminFlightDetailApi(
-  id: string
-): Promise<{ flight: AdminFlight; bookings: Booking[] }> {
-  return apiFetch<{ flight: AdminFlight; bookings: Booking[] }>(
-    `/api/admin/flights/${encodeURIComponent(id)}`,
-    {
-      method: "GET",
-      cache: "no-store",
-    }
-  );
+  id: string,
+  date?: string
+): Promise<{
+  flight: AdminFlight;
+  selectedDate: string;
+  runsOnSelectedDate: boolean;
+  bookings: Booking[];
+}> {
+  const qs = date ? `?date=${encodeURIComponent(date)}` : "";
+  return apiFetch<{
+    flight: AdminFlight;
+    selectedDate: string;
+    runsOnSelectedDate: boolean;
+    bookings: Booking[];
+  }>(`/api/admin/flights/${encodeURIComponent(id)}${qs}`, {
+    method: "GET",
+    cache: "no-store",
+  });
 }
 
 // Ye function admin bookings table ke liye saari bookings filters aur pagination ke saath GET /api/admin/bookings se lata hai. Input: status, flightId, userId, search, page, limit. Output: { bookings, pagination }.
@@ -330,11 +354,12 @@ export function getAdminBookingsApi(params: {
   );
 }
 
-// Ye function admin dwara kisi user ke liye booking create karne ke liye POST /api/admin/bookings call karta hai. Input: { userId, flightId, passengerName, seats }. Output: { booking }.
+// Ye function admin dwara kisi user ke liye specific travelDate par booking create karne ke liye POST /api/admin/bookings call karta hai. Input: { userId, flightId, passengerName, travelDate, seats }. Output: { booking }.
 export function createAdminBookingApi(payload: {
   userId: string;
   flightId: string;
   passengerName: string;
+  travelDate: string;
   seats: number;
 }): Promise<{ booking: Booking }> {
   return apiFetch<{ booking: Booking }>("/api/admin/bookings", {

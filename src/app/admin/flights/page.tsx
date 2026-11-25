@@ -19,7 +19,12 @@ import {
   getAdminFlightsApi,
   updateAdminFlightApi,
 } from "@/lib/api-client";
-import { formatDate, formatPrice, formatTime } from "@/lib/utils";
+import {
+  formatDate,
+  formatOperatingDays,
+  formatPrice,
+  formatTime,
+} from "@/lib/utils";
 import { DataTable, type DataTableColumn } from "@/components/admin/DataTable";
 import { FlightForm } from "@/components/admin/FlightForm";
 import { ConfirmDialog } from "@/components/admin/ConfirmDialog";
@@ -27,13 +32,14 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 
-// Ye AdminFlightsPage component admin ko flights search/filter, add, edit, cancel aur delete karne ki facility deta hai. Input: koi nahi. Output: flights management JSX.
+// Ye AdminFlightsPage component admin ko Daily/Special flights search, scheduleType filter, add, edit, cancel aur delete karne deta hai. Input: koi nahi. Output: flights management JSX.
 export default function AdminFlightsPage() {
   const [flights, setFlights] = useState<AdminFlight[]>([]);
   const [pagination, setPagination] = useState<PaginationMeta | null>(null);
   const [searchInput, setSearchInput] = useState("");
   const [appliedSearch, setAppliedSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [scheduleFilter, setScheduleFilter] = useState("all");
   const [page, setPage] = useState(1);
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -50,12 +56,13 @@ export default function AdminFlightsPage() {
   const [cancelTarget, setCancelTarget] = useState<AdminFlight | null>(null);
   const [isCancellingFlight, setIsCancellingFlight] = useState(false);
 
-  // Filters, search ya page badalne par /api/admin/flights se flights fetch karte hain
+  // Filters, scheduleType, search ya page badalne par /api/admin/flights se flights fetch karte hain
   useEffect(() => {
     let cancelled = false;
     getAdminFlightsApi({
       search: appliedSearch || undefined,
       status: statusFilter,
+      scheduleType: scheduleFilter,
       page,
       limit: 10,
     })
@@ -84,7 +91,7 @@ export default function AdminFlightsPage() {
     return () => {
       cancelled = true;
     };
-  }, [appliedSearch, statusFilter, page, reloadKey]);
+  }, [appliedSearch, statusFilter, scheduleFilter, page, reloadKey]);
 
   // Ye helper flights list reload karne ke liye loading aur reloadKey update karta hai. Input: koi nahi. Output: void.
   function triggerReload() {
@@ -180,21 +187,26 @@ export default function AdminFlightsPage() {
           <p className="font-semibold text-slate-900">
             {row.from} ({row.fromCode}) → {row.to} ({row.toCode})
           </p>
-          <p className="text-xs text-slate-500">{row.duration}</p>
+          <p className="text-xs text-slate-500">
+            {formatTime(row.departureTime)} – {formatTime(row.arrivalTime)} ·{" "}
+            {row.duration}
+          </p>
         </div>
       ),
     },
     {
       key: "schedule",
       header: "Schedule",
-      render: (row) => (
-        <div>
-          <p className="font-medium text-slate-900">{formatDate(row.date)}</p>
-          <p className="text-xs text-slate-500">
-            {formatTime(row.departureTime)} – {formatTime(row.arrivalTime)}
-          </p>
-        </div>
-      ),
+      render: (row) =>
+        row.scheduleType === "daily" ? (
+          <Badge variant="sky">
+            Daily ({formatOperatingDays(row.operatingDays)})
+          </Badge>
+        ) : (
+          <Badge variant="neutral">
+            Special ({row.date ? formatDate(row.date) : "N/A"})
+          </Badge>
+        ),
     },
     {
       key: "price",
@@ -213,7 +225,10 @@ export default function AdminFlightsPage() {
           <p className="font-semibold text-slate-900">
             {row.seatsAvailable} / {row.seatsTotal} avail
           </p>
-          <p className="text-slate-500">{row.bookedSeats} booked</p>
+          <p className="text-slate-500">
+            {row.bookedSeats} booked{" "}
+            {row.displayDate ? `(${row.displayDate})` : ""}
+          </p>
         </div>
       ),
     },
@@ -234,7 +249,7 @@ export default function AdminFlightsPage() {
         <div className="flex items-center justify-end gap-1.5">
           <Link
             href={`/admin/flights/${row.id}`}
-            title="View Seats & Bookings"
+            title="View Date-wise Seats & Bookings"
             className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:border-sky-300 hover:bg-sky-50 hover:text-sky-700"
           >
             <Eye className="h-4 w-4" aria-hidden="true" />
@@ -337,6 +352,21 @@ export default function AdminFlightsPage() {
               className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/50 pl-10 pr-3 text-sm text-slate-900 focus:border-sky-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/20"
             />
           </div>
+
+          <select
+            aria-label="Filter flights by schedule type"
+            value={scheduleFilter}
+            onChange={(e) => {
+              setPage(1);
+              setIsLoading(true);
+              setScheduleFilter(e.target.value);
+            }}
+            className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-800 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
+          >
+            <option value="all">All Schedules</option>
+            <option value="daily">Daily Flights</option>
+            <option value="special">Special Flights</option>
+          </select>
 
           <select
             aria-label="Filter flights by status"
