@@ -1,6 +1,7 @@
 import mongoose, { Schema, type Document, type Model } from "mongoose";
+import type { FlightStatus } from "@/types";
 
-// Ye interface MongoDB Flight document ke fields aur types ko define karta hai
+// Ye interface MongoDB Flight document ke fields, total seats aur status ko define karta hai
 export interface IFlight extends Document {
   airline: string;
   airlineCode: string;
@@ -14,10 +15,12 @@ export interface IFlight extends Document {
   arrivalTime: string;
   duration: string;
   price: number;
+  seatsTotal: number;
   seatsAvailable: number;
+  status: FlightStatus;
 }
 
-// Ye schema flight ki schedule, route, price aur seats details store karta hai
+// Ye schema flight ki schedule, route, price, total/available seats aur status store karta hai
 const flightSchema = new Schema<IFlight>(
   {
     airline: {
@@ -82,12 +85,23 @@ const flightSchema = new Schema<IFlight>(
     price: {
       type: Number,
       required: true,
-      min: 0,
+      min: 1,
+    },
+    seatsTotal: {
+      type: Number,
+      required: true,
+      min: 1,
+      default: 60,
     },
     seatsAvailable: {
       type: Number,
       required: true,
       min: 0,
+    },
+    status: {
+      type: String,
+      enum: ["scheduled", "cancelled"],
+      default: "scheduled",
     },
   },
   {

@@ -1,10 +1,18 @@
+// Ye type system me user ka role define karta hai ("user" ya "admin")
+export type UserRole = "user" | "admin";
+
 // Ye type logged-in ya API se mile user ki details ko define karta hai
 export interface User {
   id: string;
   name: string;
   email: string;
+  role: UserRole;
+  isBlocked: boolean;
   createdAt: string;
 }
+
+// Ye type flight ka operational status define karta hai
+export type FlightStatus = "scheduled" | "cancelled";
 
 // Ye type har flight ke data structure ko define karta hai
 export interface Flight {
@@ -21,7 +29,16 @@ export interface Flight {
   duration?: string;
   date: string;
   price: number;
+  seatsTotal?: number;
   seatsAvailable: number;
+  status?: FlightStatus;
+}
+
+// Ye type admin flights table me flight ke saath booked seats count bhi rakhta hai
+export interface AdminFlight extends Flight {
+  seatsTotal: number;
+  bookedSeats: number;
+  status: FlightStatus;
 }
 
 // Ye type booking ka current status batata hai
@@ -40,6 +57,36 @@ export interface Booking {
   status: BookingStatus;
   createdAt: string;
   flight?: Flight | null;
+  user?: {
+    id: string;
+    name: string;
+    email: string;
+  } | null;
+}
+
+// Ye type admin dashboard stats API ke response data ko define karta hai
+export interface AdminStats {
+  totalUsers: number;
+  totalFlights: number;
+  totalBookings: number;
+  confirmedBookings: number;
+  cancelledBookings: number;
+  totalBookingValue: number;
+  todayBookings: number;
+  recentBookings: Booking[];
+}
+
+// Ye type admin users management list me user + uski bookings count dikhane ke liye hai
+export interface AdminUser extends User {
+  bookingsCount: number;
+}
+
+// Ye type paginated API responses ke metadata ko define karta hai
+export interface PaginationMeta {
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
 }
 
 // Ye type home page ke popular destination cards ke liye use hota hai
@@ -68,6 +115,7 @@ export interface AuthTokenPayload {
   userId: string;
   email: string;
   name: string;
+  role: UserRole;
 }
 
 // Ye generic type successful API JSON response ke structure ko define karta hai

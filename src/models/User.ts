@@ -1,14 +1,17 @@
 import mongoose, { Schema, type Document, type Model } from "mongoose";
+import type { UserRole } from "@/types";
 
-// Ye interface MongoDB User document ke fields aur types ko define karta hai
+// Ye interface MongoDB User document ke fields, role aur block status ko define karta hai
 export interface IUser extends Document {
   name: string;
   email: string;
   passwordHash: string;
+  role: UserRole;
+  isBlocked: boolean;
   createdAt: Date;
 }
 
-// Ye schema user account fields (name, unique lowercase email, passwordHash, createdAt) validate aur store karta hai
+// Ye schema user account fields (name, unique lowercase email, passwordHash, role, isBlocked, createdAt) validate aur store karta hai
 const userSchema = new Schema<IUser>(
   {
     name: {
@@ -30,6 +33,15 @@ const userSchema = new Schema<IUser>(
       required: [true, "Password hash zaruri hai"],
       // Default queries me passwordHash expose na ho isliye select: false rakha hai
       select: false,
+    },
+    role: {
+      type: String,
+      enum: ["user", "admin"],
+      default: "user",
+    },
+    isBlocked: {
+      type: Boolean,
+      default: false,
     },
     createdAt: {
       type: Date,

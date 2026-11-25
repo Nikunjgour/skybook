@@ -1,8 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
+import bcrypt from "bcryptjs";
 import mongoose from "mongoose";
 import { connectDB } from "@/lib/db";
 import FlightModel from "@/models/Flight";
+import UserModel from "@/models/User";
 
 interface RouteTemplate {
   from: string;
@@ -32,7 +34,9 @@ interface SeedFlightInput {
   arrivalTime: string;
   duration: string;
   price: number;
+  seatsTotal: number;
   seatsAvailable: number;
+  status: "scheduled";
 }
 
 const ROUTES: RouteTemplate[] = [
@@ -64,7 +68,7 @@ const AIRLINES: AirlineTemplate[] = [
 
 const DEPARTURE_MINUTES = [375, 510, 645, 810, 990, 1140, 1275];
 
-// Ye helper .env.local file se environment variables load karta hai taaki standalone seed script MONGODB_URI padh sake. Input: koi nahi. Output: void.
+// Ye helper .env.local file se environment variables load karta hai taaki standalone seed script MONGODB_URI aur ADMIN credentials padh sake. Input: koi nahi. Output: void.
 function loadLocalEnv(): void {
   const envPath = path.resolve(process.cwd(), ".env.local");
   if (!fs.existsSync(envPath)) {
@@ -109,7 +113,7 @@ function formatDuration(durationMinutes: number): string {
   return mins === 0 ? `${hours}h` : `${hours}h ${mins}m`;
 }
 
-// Ye function next 30 dino ke liye 48 realistic domestic flights generate karta hai. Input: koi nahi. Output: SeedFlightInput array.
+// Ye function next 30 dino ke liye 48 realistic domestic flights (seatsTotal aur status ke saath) generate karta hai. Input: koi nahi. Output: SeedFlightInput array.
 function buildSeedFlights(): SeedFlightInput[] {
   const flights: SeedFlightInput[] = [];
 
@@ -124,6 +128,8 @@ function buildSeedFlights(): SeedFlightInput[] {
     const price =
       Math.round((route.basePrice * airline.priceMultiplier + priceVariance) / 50) *
       50;
+    const seatsTotal = 60;
+    const seatsAvailable = 18 + ((i * 5) % 40);
 
     flights.push({
       airline: airline.airline,
@@ -138,17 +144,49 @@ function buildSeedFlights(): SeedFlightInput[] {
       arrivalTime: formatMinutesToTime(arrMinutes),
       duration: formatDuration(route.durationMinutes),
       price,
-      seatsAvailable: 10 + ((i * 5) % 30),
+      seatsTotal,
+      seatsAvailable,
+      status: "scheduled",
     });
   }
 
   return flights;
 }
 
-// Ye main seed function purani flights delete karke nayi 48 flights database me insert karta hai. Input: koi nahi. Output: Promise<void>.
-async function seedFlights(): Promise<void> {
+// Ye helper .env.local ke ADMIN_EMAIL aur ADMIN_PASSWORD se pehla admin user create ya update karta hai. Input: koi nahi. Output: Promise<void>.
+async function seedAdminUser(): Promise<void> {
+  const adminEmail = (
+    process.env.ADMIN_EMAIL || "admin@skybook.in"
+  )
+    .trim()
+    .toLowerCase();
+  const adminPassword = process.env.ADMIN_PASSWORD || "Admin@123456";
+
+  const passwordHash = await bcrypt.hash(adminPassword, 12);
+
+  await UserModel.findOneAndUpdate(
+    { email: adminEmail },
+    {
+      $set: {
+        name: "SkyBook Admin",
+        email: adminEmail,
+        passwordHash,
+        role: "admin",
+        isBlocked: false,
+      },
+    },
+    { upsert: true, returnDocument: "after", setDefaultsOnInsert: true }
+  );
+
+  console.log(`Admin user ready: ${adminEmail}`);
+}
+
+// Ye main seed function admin user seed karta hai aur purani flights replace karke 48 flights database me insert karta hai. Input: koi nahi. Output: Promise<void>.
+async function seedDatabase(): Promise<void> {
   loadLocalEnv();
   await connectDB();
+
+  await seedAdminUser();
 
   await FlightModel.deleteMany({});
   const sampleFlights = buildSeedFlights();
@@ -158,7 +196,7 @@ async function seedFlights(): Promise<void> {
   await mongoose.disconnect();
 }
 
-seedFlights().catch(async (error: unknown) => {
+seedDatabase().catch(async (error: unknown) => {
   const message = error instanceof Error ? error.message : "Unknown seed error";
   console.error("Seed script fail ho gayi:", message);
   await mongoose.disconnect().catch(() => undefined);
