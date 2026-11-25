@@ -1,4 +1,14 @@
 import { z } from "zod";
+import { getTodayDateString } from "@/lib/utils";
+
+const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+const TIME_REGEX = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
+// Ye helper HH:MM string ko minutes me convert karta hai taaki arrival > departure validate ho sake. Input: HH:MM time string. Output: total minutes number.
+function timeToMinutes(timeStr: string): number {
+  const [hours, minutes] = timeStr.split(":").map(Number);
+  return hours * 60 + minutes;
+}
 
 // Ye Zod schema user signup request body (name, email, password) validate karta hai
 export const signupSchema = z.object({
@@ -35,37 +45,38 @@ export const flightSearchSchema = z.object({
   date: z
     .string()
     .trim()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date YYYY-MM-DD format me honi chahiye.")
+    .regex(DATE_REGEX, "Date YYYY-MM-DD format me honi chahiye.")
     .optional(),
   airline: z.string().trim().optional(),
   minPrice: z.coerce.number().min(0).optional(),
   maxPrice: z.coerce.number().min(0).optional(),
 });
 
-// Ye Zod schema POST /api/bookings request body (flightId, passengerName, seats) validate karta hai
-export const createBookingSchema = z.object({
-  flightId: z.string().trim().min(1, "Flight ID zaruri hai."),
-  passengerName: z
-    .string()
-    .trim()
-    .min(2, "Passenger name kam se kam 2 characters ka hona chahiye.")
-    .max(100, "Passenger name 100 characters se zyada nahi ho sakta."),
-  seats: z
-    .number({ message: "Seats ek valid number hona chahiye." })
-    .int("Seats whole number hona chahiye.")
-    .min(1, "Kam se kam 1 seat book karni hogi.")
-    .max(9, "Ek booking me maximum 9 seats allowed hain."),
-});
+// Ye Zod schema POST /api/bookings request body (flightId, passengerName, travelDate, seats) validate karta hai
+export const createBookingSchema = z
+  .object({
+    flightId: z.string().trim().min(1, "Flight ID zaruri hai."),
+    passengerName: z
+      .string()
+      .trim()
+      .min(2, "Passenger name kam se kam 2 characters ka hona chahiye.")
+      .max(100, "Passenger name 100 characters se zyada nahi ho sakta."),
+    travelDate: z
+      .string()
+      .trim()
+      .regex(DATE_REGEX, "Travel date YYYY-MM-DD format me honi chahiye."),
+    seats: z
+      .number({ message: "Seats ek valid number hona chahiye." })
+      .int("Seats whole number hona chahiye.")
+      .min(1, "Kam se kam 1 seat book karni hogi.")
+      .max(9, "Ek booking me maximum 9 seats allowed hain."),
+  })
+  .refine((data) => data.travelDate >= getTodayDateString(), {
+    message: "Past date ke liye ticket book nahi kar sakte.",
+    path: ["travelDate"],
+  });
 
-// Ye helper HH:MM string ko minutes me convert karta hai taaki arrival > departure validate ho sake. Input: HH:MM time string. Output: total minutes number.
-function timeToMinutes(timeStr: string): number {
-  const [hours, minutes] = timeStr.split(":").map(Number);
-  return hours * 60 + minutes;
-}
-
-const TIME_REGEX = /^([01]\d|2[0-3]):([0-5]\d)$/;
-
-// Ye Zod schema Admin Flight create/edit ke fields (route, timings, price, seatsTotal) validate karta hai
+// Ye Zod schema Admin Flight create ke liye scheduleType (daily/special), operatingDays, date, timings aur seatsTotal validate karta hai
 export const adminFlightSchema = z
   .object({
     airline: z
@@ -76,8 +87,8 @@ export const adminFlightSchema = z
       .string()
       .trim()
       .toUpperCase()
-      .min(2, "Airline code 2-3 characters ka hona chahiye.")
-      .max(4, "Airline code 4 characters se zyada nahi ho sakta.")
+      .min(2, "Airline code 2-4 characters ka hona chahiye.")
+      .max(4)
       .optional(),
     flightNumber: z
       .string()
@@ -85,25 +96,19 @@ export const adminFlightSchema = z
       .toUpperCase()
       .min(3, "Flight number kam se kam 3 characters ka hona chahiye."),
     from: z.string().trim().min(2, "Origin city zaruri hai."),
-    fromCode: z
-      .string()
-      .trim()
-      .toUpperCase()
-      .min(2, "Origin airport code 2-4 characters ka hona chahiye.")
-      .max(4)
-      .optional(),
+    fromCode: z.string().trim().toUpperCase().min(2).max(4).optional(),
     to: z.string().trim().min(2, "Destination city zaruri hai."),
-    toCode: z
-      .string()
-      .trim()
-      .toUpperCase()
-      .min(2, "Destination airport code 2-4 characters ka hona chahiye.")
-      .max(4)
-      .optional(),
+    toCode: z.string().trim().toUpperCase().min(2).max(4).optional(),
+    scheduleType: z.enum(["daily", "special"]),
+    operatingDays: z
+      .array(z.number().int().min(0).max(6))
+      .optional()
+      .default([]),
     date: z
       .string()
       .trim()
-      .regex(/^\d{4}-\d{2}-\d{2}$/, "Date YYYY-MM-DD format me honi chahiye."),
+      .regex(DATE_REGEX, "Date YYYY-MM-DD format me honi chahiye.")
+      .optional(),
     departureTime: z
       .string()
       .trim()
@@ -122,20 +127,52 @@ export const adminFlightSchema = z
       .max(500, "Total seats 500 se zyada nahi ho sakti."),
     status: z.enum(["scheduled", "cancelled"]).optional(),
   })
-  .refine((data) => data.from.toLowerCase() !== data.to.toLowerCase(), {
-    message: "Origin aur destination ek hi city nahi ho sakte.",
-    path: ["to"],
-  })
-  .refine(
-    (data) =>
-      timeToMinutes(data.arrivalTime) > timeToMinutes(data.departureTime),
-    {
-      message: "Arrival time, departure time ke baad ka hona chahiye.",
-      path: ["arrivalTime"],
+  .superRefine((data, ctx) => {
+    if (data.from.toLowerCase() === data.to.toLowerCase()) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Origin aur destination ek hi city nahi ho sakte.",
+        path: ["to"],
+      });
     }
-  );
 
-// Ye Zod schema Admin Flight PATCH update me partial ya full fields + status validate karta hai
+    if (timeToMinutes(data.arrivalTime) <= timeToMinutes(data.departureTime)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Arrival time, departure time ke baad ka hona chahiye.",
+        path: ["arrivalTime"],
+      });
+    }
+
+    if (data.scheduleType === "special") {
+      if (!data.date) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Special flight ke liye date select karna zaruri hai.",
+          path: ["date"],
+        });
+      } else if (data.date < getTodayDateString()) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Special flight ki date aaj ya aane wale din ki honi chahiye.",
+          path: ["date"],
+        });
+      }
+    }
+
+    if (data.scheduleType === "daily") {
+      const uniqueDays = Array.from(new Set(data.operatingDays));
+      if (uniqueDays.length === 0) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Daily flight ke liye kam se kam ek operating day chunein.",
+          path: ["operatingDays"],
+        });
+      }
+    }
+  });
+
+// Ye Zod schema Admin Flight PATCH update me partial ya full schedule fields + status validate karta hai
 export const adminFlightUpdateSchema = z.object({
   airline: z.string().trim().min(2).optional(),
   airlineCode: z.string().trim().toUpperCase().min(2).max(4).optional(),
@@ -144,10 +181,13 @@ export const adminFlightUpdateSchema = z.object({
   fromCode: z.string().trim().toUpperCase().min(2).max(4).optional(),
   to: z.string().trim().min(2).optional(),
   toCode: z.string().trim().toUpperCase().min(2).max(4).optional(),
+  scheduleType: z.enum(["daily", "special"]).optional(),
+  operatingDays: z.array(z.number().int().min(0).max(6)).optional(),
   date: z
     .string()
     .trim()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date YYYY-MM-DD format me honi chahiye.")
+    .regex(DATE_REGEX, "Date YYYY-MM-DD format me honi chahiye.")
+    .nullable()
     .optional(),
   departureTime: z
     .string()
@@ -169,21 +209,30 @@ export const adminFlightUpdateSchema = z.object({
   status: z.enum(["scheduled", "cancelled"]).optional(),
 });
 
-// Ye Zod schema Admin Booking create request body (userId, flightId, passengerName, seats) validate karta hai
-export const adminCreateBookingSchema = z.object({
-  userId: z.string().trim().min(1, "User select karna zaruri hai."),
-  flightId: z.string().trim().min(1, "Flight select karna zaruri hai."),
-  passengerName: z
-    .string()
-    .trim()
-    .min(2, "Passenger name kam se kam 2 characters ka hona chahiye.")
-    .max(100),
-  seats: z
-    .number({ message: "Seats ek valid number hona chahiye." })
-    .int("Seats whole number hona chahiye.")
-    .min(1, "Kam se kam 1 seat book karni hogi.")
-    .max(9, "Ek booking me maximum 9 seats allowed hain."),
-});
+// Ye Zod schema Admin Booking create request body (userId, flightId, passengerName, travelDate, seats) validate karta hai
+export const adminCreateBookingSchema = z
+  .object({
+    userId: z.string().trim().min(1, "User select karna zaruri hai."),
+    flightId: z.string().trim().min(1, "Flight select karna zaruri hai."),
+    passengerName: z
+      .string()
+      .trim()
+      .min(2, "Passenger name kam se kam 2 characters ka hona chahiye.")
+      .max(100),
+    travelDate: z
+      .string()
+      .trim()
+      .regex(DATE_REGEX, "Travel date YYYY-MM-DD format me honi chahiye."),
+    seats: z
+      .number({ message: "Seats ek valid number hona chahiye." })
+      .int("Seats whole number hona chahiye.")
+      .min(1, "Kam se kam 1 seat book karni hogi.")
+      .max(9, "Ek booking me maximum 9 seats allowed hain."),
+  })
+  .refine((data) => data.travelDate >= getTodayDateString(), {
+    message: "Past date ke liye booking nahi kar sakte.",
+    path: ["travelDate"],
+  });
 
 // Ye Zod schema Admin User update request body (role ya isBlocked) validate karta hai
 export const adminUpdateUserSchema = z
