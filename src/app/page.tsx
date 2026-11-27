@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { POPULAR_DESTINATIONS, formatPrice } from "@/lib/utils";
 import { SearchForm } from "@/components/flights/SearchForm";
+import { AiChatWidget } from "@/components/ai/AiChatWidget";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 
@@ -159,6 +160,8 @@ export default function HomePage() {
           ))}
         </div>
       </section>
+
+      <AiChatWidget />
     </div>
   );
 }
