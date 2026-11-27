@@ -8,7 +8,7 @@ import {
   buildIntentSystemPrompt,
 } from "@/lib/ai/prompts";
 
-const DEFAULT_GEMINI_MODEL = "gemini-flash-latest";
+const DEFAULT_GEMINI_MODEL = "gemini-3.8-flash";
 const GEMINI_TIMEOUT_MS = 15_000;
 
 const DEFAULT_GENERAL_INTENT: AiExtractedIntent = {
@@ -51,14 +51,26 @@ export function isGeminiConfigured(): boolean {
   return Boolean(process.env.GEMINI_API_KEY?.trim());
 }
 
-// Ye helper environment se GEMINI_API_KEY aur GEMINI_MODEL (default gemini-flash-latest) ke saath GoogleGenAI client banata hai. Input: koi nahi. Output: { ai, model }.
+// Ye helper GEMINI_MODEL env string (chahe display name ho jaise "Gemini 3.5 Flash-Lite") ko valid lowercase Gemini API model ID me normalize karta hai. Input: optional raw model string. Output: valid model ID string.
+function resolveGeminiModel(rawModel?: string): string {
+  const cleaned = rawModel?.trim();
+  if (!cleaned) {
+    return DEFAULT_GEMINI_MODEL;
+  }
+  return cleaned
+    .toLowerCase()
+    .replace(/^models\//, "")
+    .replace(/\s+/g, "-");
+}
+
+// Ye helper environment se GEMINI_API_KEY aur normalized GEMINI_MODEL ke saath GoogleGenAI client banata hai. Input: koi nahi. Output: { ai, model }.
 function getGeminiClient(): { ai: GoogleGenAI; model: string } {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
     throw new Error("GEMINI_API_KEY is not configured.");
   }
 
-  const model = process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
+  const model = resolveGeminiModel(process.env.GEMINI_MODEL);
   const ai = new GoogleGenAI({
     apiKey,
     httpOptions: { timeout: GEMINI_TIMEOUT_MS },
