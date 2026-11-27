@@ -6,9 +6,9 @@ import FlightModel from "@/models/Flight";
 import BookingModel from "@/models/Booking";
 import { getTodayDateString } from "@/lib/utils";
 
-// Ye helper .env.local se MONGODB_URI aur baaki env vars load karta hai. Input: koi nahi. Output: void.
+// Ye helper .env file se MONGODB_URI aur baaki env vars load karta hai. Input: koi nahi. Output: void.
 function loadLocalEnv(): void {
-  const envPath = path.resolve(process.cwd(), ".env.local");
+  const envPath = path.resolve(process.cwd(), ".env");
   if (!fs.existsSync(envPath)) {
     return;
   }
@@ -19,7 +19,8 @@ function loadLocalEnv(): void {
     const eqIndex = line.indexOf("=");
     if (eqIndex === -1) continue;
     const key = line.slice(0, eqIndex).trim();
-    const value = line.slice(eqIndex + 1).trim();
+    const rawValue = line.slice(eqIndex + 1).trim();
+    const value = rawValue.replace(/^(['"])(.*)\1$/, "$2");
     if (key && !process.env[key]) {
       process.env[key] = value;
     }

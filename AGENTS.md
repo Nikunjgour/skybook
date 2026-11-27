@@ -83,7 +83,7 @@ scripts/
 - Validate all API input with zod. Return proper HTTP status codes and JSON errors.
 - Never expose `passwordHash` or secrets in responses.
 - Cache the MongoDB connection (avoid reconnecting on every request in dev).
-- Secrets only in `.env.local`. Keep `.env.example` updated. Never commit real secrets.
+- Secrets only in `.env`. Keep `.env.example` updated. Never commit real secrets.
 - Do not add payment, email, or any feature not listed here unless asked.
 
 ## Environment Variables

@@ -78,9 +78,9 @@ const OPERATING_PATTERNS: number[][] = [
 
 const DEPARTURE_MINUTES = [375, 510, 645, 810, 990, 1140, 1275];
 
-// Ye helper .env.local file se environment variables load karta hai taaki standalone seed script MONGODB_URI aur ADMIN credentials padh sake. Input: koi nahi. Output: void.
+// Ye helper .env file se environment variables load karta hai taaki standalone seed script MONGODB_URI aur ADMIN credentials padh sake. Input: koi nahi. Output: void.
 function loadLocalEnv(): void {
-  const envPath = path.resolve(process.cwd(), ".env.local");
+  const envPath = path.resolve(process.cwd(), ".env");
   if (!fs.existsSync(envPath)) {
     return;
   }
@@ -91,7 +91,8 @@ function loadLocalEnv(): void {
     const eqIndex = line.indexOf("=");
     if (eqIndex === -1) continue;
     const key = line.slice(0, eqIndex).trim();
-    const value = line.slice(eqIndex + 1).trim();
+    const rawValue = line.slice(eqIndex + 1).trim();
+    const value = rawValue.replace(/^(['"])(.*)\1$/, "$2");
     if (key && !process.env[key]) {
       process.env[key] = value;
     }
@@ -169,14 +170,18 @@ function buildSeedFlights(): SeedFlightInput[] {
   return flights;
 }
 
-// Ye helper .env.local ke ADMIN_EMAIL aur ADMIN_PASSWORD se pehla admin user create ya update karta hai. Input: koi nahi. Output: Promise<void>.
+// Ye helper .env ke ADMIN_EMAIL aur ADMIN_PASSWORD se pehla admin user create ya update karta hai (koi fallback password nahi). Input: koi nahi. Output: Promise<void>.
 async function seedAdminUser(): Promise<void> {
-  const adminEmail = (
-    process.env.ADMIN_EMAIL || "admin@skybook.in"
-  )
-    .trim()
-    .toLowerCase();
-  const adminPassword = process.env.ADMIN_PASSWORD || "Admin@123456";
+  const adminEmailRaw = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+  const adminPassword = process.env.ADMIN_PASSWORD?.trim();
+
+  if (!adminEmailRaw || !adminPassword) {
+    throw new Error(
+      "ADMIN_EMAIL and ADMIN_PASSWORD environment variables are required in .env to run the seed script."
+    );
+  }
+
+  const adminEmail = adminEmailRaw;
 
   const passwordHash = await bcrypt.hash(adminPassword, 12);
 

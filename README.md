@@ -18,11 +18,9 @@
 
 ## Admin Setup & Credentials
 
-`npm run seed` chalaane par `.env.local` ke `ADMIN_EMAIL` aur `ADMIN_PASSWORD` se pehla Admin account automatically database me create/update ho jata hai:
+`npm run seed` chalaane par `.env` ke `ADMIN_EMAIL` aur `ADMIN_PASSWORD` se pehla Admin account automatically database me create/update ho jata hai:
 
-- **Default Seed Admin Email:** `admin@skybook.in`
-- **Default Seed Admin Password:** `Admin@123456`
-- **Admin URL:** `http://localhost:3000/admin` (login karne ke baad Navbar me **Admin Panel** link dikhta hai)
+- **Admin URL:** `/admin` (login karne ke baad Navbar me **Admin Panel** link dikhta hai)
 
 ## Tech Stack
 
@@ -86,14 +84,14 @@ scripts/
    npm install
    ```
 
-2. **Environment variables configure karein (`.env.local`):**
+2. **Environment variables configure karein (`.env`):**
    ```env
-   MONGODB_URI=mongodb://127.0.0.1:27017/skybook
-   JWT_SECRET=apna_32_plus_char_ka_random_secret
-   ADMIN_EMAIL=admin@skybook.in
-   ADMIN_PASSWORD=Admin@123456
+   MONGODB_URI=
+   JWT_SECRET=
+   ADMIN_EMAIL=
+   ADMIN_PASSWORD=
    ```
-   *(Template ke liye `.env.example` dekhein.)*
+   *(Copy `.env.example` to `.env` and fill in your own strong values.)*
 
 3. **Sample flights database me seed karein (48 flights, next 30 days):**
    ```bash

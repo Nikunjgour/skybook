@@ -106,7 +106,7 @@ export async function connectDB(): Promise<typeof mongoose> {
   const mongoUri = process.env.MONGODB_URI;
   if (!mongoUri) {
     throw new Error(
-      "MONGODB_URI environment variable .env.local me set nahi hai."
+      "MONGODB_URI environment variable is missing. Please set it in your .env file."
     );
   }
 
