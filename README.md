@@ -1,114 +1,186 @@
 # SkyBook — Flight Ticket Booking App
 
-**SkyBook** ek modern full-stack flight ticket booking web application hai jo Next.js (App Router), TypeScript (strict mode), Tailwind CSS, aur MongoDB (Mongoose) par bana hai. Isme koi payment gateway nahi hai — users transparent fare dekh kar directly seats book aur cancel kar sakte hain.
+**SkyBook** is a full-stack flight ticket booking web application built with Next.js 16 (App Router), TypeScript (strict mode), Tailwind CSS, and MongoDB (Mongoose). There is no payment gateway — travelers can search flights, view transparent fares and live date-wise seat availability, and confirm or cancel bookings directly.
+
+---
 
 ## Features
 
-- **Authentication:** Signup, Login, Logout aur current user session (`/api/auth/*`) JWT httpOnly cookies (`jose`) aur `bcryptjs` password hashing ke saath.
-- **Flight Search & Filters:** Origin, destination, date (past dates blocked), aur travelers ke basis par flight search; price, airline, departure time slots, aur duration/price/departure sorting.
-- **Instant Seat Booking & Date-wise Availability:** Daily (recurring operating days) aur Special (one-time date) schedules ke saath har `travelDate` ke liye live seat availability calculation (`seatsTotal - confirmed bookings`), server-side `totalPrice`, aur unique booking code (`SKY` + 6 characters).
-- **My Bookings & E-Ticket:** User-scoped bookings dashboard (`Confirmed` / `Cancelled` tabs), confirmation dialog ke saath booking cancellation (availability dynamically restore hoti hai), aur printable boarding-pass style E-Ticket view (`travelDate` ke saath).
-- **Route Protection:** Middleware aur client auth guards unauthenticated users ko `/bookings` routes se `/login` par aur non-admin users ko `/admin` se `/` par redirect karte hain.
-- **Admin Panel (`/admin`):**
-  - Dashboard stats (total users, flights, bookings, booking value, today's bookings)
-  - Flight CRUD (Daily vs Special schedule type, operating days Mon–Sun, date-wise seat occupancy, delete guard if confirmed bookings exist)
-  - Flight seat occupancy & date-wise bookings view (`/admin/flights/[id]`)
-  - Bookings management (filter/search, admin booking with `travelDate` for any active user, cancel booking)
-  - User management (search, role toggle, block/unblock, user delete with booking cleanup, self/last-admin protection)
+### User Features
+- **Authentication:** Sign up, login, logout, and active session verification (`/api/auth/*`) using `jose` JWTs stored in `httpOnly` cookies (`sameSite=lax`, `secure` in production) and `bcryptjs` password hashing.
+- **Flight Search & Filters:** Search by origin, destination, optional departure date (past dates blocked), and traveler count; filter and sort results by price range, airlines, departure time slots, duration, and price.
+- **Daily & Special Flight Schedules:** Supports both recurring **Daily / Regular** flights (with weekday operating schedules) and **Special (One-time)** flights on specific dates.
+- **Date-wise Seat Availability & Booking:** Live seat availability calculated dynamically per `(flightId, travelDate)`, transaction + mutex concurrency protection against overbooking, server-side `totalPrice` snapshot, and unique `SKY` + 6-character booking codes.
+- **My Bookings & Printable E-Ticket:** Filter bookings by `All`, `Confirmed`, and `Cancelled`, view boarding-pass style E-Tickets (`/bookings/[id]`), and cancel bookings with automatic date-wise seat restoration.
 
-## Admin Setup & Credentials
+### Admin Features (`/admin`)
+- **Dashboard Overview:** Live metrics for total users, total flights, confirmed/cancelled bookings, total confirmed booking value, UTC daily bookings count, and recent activity.
+- **Flights CRUD (`Daily` / `Special`):** Create, edit, cancel, or delete flights with weekday operating checkboxes (`Mon–Sun` + quick presets), schedule-conflict protection against existing confirmed bookings, and seat-capacity guards.
+- **Date-wise Seat Map (`/admin/flights/[id]`):** Pick any date to inspect total, booked, and available seats visually alongside that date's passenger bookings.
+- **Bookings Management:** Search by booking code or passenger name, create bookings on behalf of active users for valid travel dates, and cancel bookings.
+- **User Management:** Search/filter users, toggle `user` / `admin` roles, block/unblock accounts (blocked users cannot log in or use booking APIs), and delete accounts with self and last-admin protection.
 
-`npm run seed` chalaane par `.env` ke `ADMIN_EMAIL` aur `ADMIN_PASSWORD` se pehla Admin account automatically database me create/update ho jata hai:
-
-- **Admin URL:** `/admin` (login karne ke baad Navbar me **Admin Panel** link dikhta hai)
+---
 
 ## Tech Stack
 
-- **Frontend:** Next.js 16 (App Router), React 19, TypeScript (strict), Tailwind CSS v4, Lucide Icons
-- **Backend:** Next.js Route Handlers, MongoDB, Mongoose, Zod, `jose` (JWT), `bcryptjs`
+- **Framework:** Next.js 16 (App Router, `src/proxy.ts`)
+- **Language:** TypeScript (`strict: true`, zero `any`)
+- **Styling:** Tailwind CSS v4 + Lucide React icons
+- **Database & ODM:** MongoDB + Mongoose
+- **Auth & Security:** `jose` JWT (`httpOnly` cookies), `bcryptjs`, Zod input validation
+
+---
 
 ## Folder Structure
 
 ```text
 src/
+  proxy.ts                    # Route protection for /bookings/* and /admin/*
   app/
+    layout.tsx                # Root layout, fonts, AuthProvider, Navbar & Footer
+    page.tsx                  # Home page with flight search & trending routes
+    loading.tsx               # Global loading indicator
+    error.tsx                 # Global error boundary
+    not-found.tsx             # 404 page
+    login/page.tsx            # Sign-in page
+    signup/page.tsx           # Registration page
+    flights/
+      layout.tsx              # Flights metadata
+      page.tsx                # Flight search results & filters
+      [id]/
+        layout.tsx            # Flight details metadata
+        page.tsx              # Flight itinerary, daily date picker & booking form
+    bookings/
+      layout.tsx              # My Bookings metadata
+      page.tsx                # User bookings dashboard & cancellation dialog
+      [id]/
+        layout.tsx            # E-Ticket metadata
+        page.tsx              # Printable E-Ticket / booking confirmation view
+    admin/
+      layout.tsx              # Server-side DB admin verification & sidebar shell
+      page.tsx                # Admin dashboard metrics & recent bookings
+      flights/                # Flights CRUD & date-wise seat inspection
+      bookings/               # Admin bookings management & create modal
+      users/                  # User role, block & delete management
     api/
-      auth/ (signup, login, logout, me)
-      flights/ (route.ts, [id]/route.ts)
-      bookings/ (route.ts, [id]/route.ts)
-    bookings/ (page.tsx, [id]/page.tsx)
-    flights/ (page.tsx, [id]/page.tsx)
-    login/page.tsx
-    signup/page.tsx
-    layout.tsx
-    page.tsx
-    not-found.tsx
+      auth/                   # signup, login, logout, me
+      flights/                # search & flight detail with date-wise seats
+      bookings/               # user bookings list, create & cancel
+      admin/                  # stats, flights, bookings & users admin APIs
   components/
-    auth/ (LoginForm.tsx, SignupForm.tsx)
-    bookings/ (BookingCard.tsx, BookingForm.tsx, TicketView.tsx)
-    flights/ (FlightCard.tsx, FlightDetails.tsx, FlightFilters.tsx, SearchForm.tsx)
-    layout/ (Navbar.tsx, Footer.tsx)
-    ui/ (Badge.tsx, Button.tsx, Card.tsx, EmptyState.tsx, Input.tsx, Spinner.tsx)
+    admin/                    # AdminSidebar, ConfirmDialog, DataTable, FlightForm, SeatMap, StatCard
+    auth/                     # LoginForm, SignupForm
+    bookings/                 # BookingCard, BookingForm, TicketView
+    flights/                  # FlightCard, FlightDetails, FlightFilters, SearchForm
+    layout/                   # Navbar, Footer
+    ui/                       # Badge, Button, Card, EmptyState, Input, Spinner
   context/
-    AuthContext.tsx
+    AuthContext.tsx           # Global auth state & unauthorized handler
   lib/
-    api-client.ts
-    api-response.ts
-    auth.ts
-    db.ts
-    flight-availability.ts
-    utils.ts
-    validations.ts
+    api-client.ts             # Typed fetch wrapper for client components
+    api-response.ts           # Consistent JSON success/error response helpers
+    auth.ts                   # JWT helpers, cookies, requireActiveUser & requireAdmin
+    db.ts                     # Serverless-safe cached MongoDB connection + SRV resolver
+    flight-availability.ts    # Date-wise seat calculation & safe booking reservation
+    utils.ts                  # Date, currency (₹ / en-IN), schedule & regex helpers
+    validations.ts            # Zod request validation schemas
   models/
-    Booking.ts
-    Flight.ts
-    User.ts
+    Booking.ts                # Booking Mongoose schema & atomic cancel helper
+    Flight.ts                 # Flight Mongoose schema (daily / special schedules)
+    User.ts                   # User Mongoose schema (role & block flags)
   types/
-    index.ts
-  middleware.ts
+    index.ts                  # Shared TypeScript interfaces
 scripts/
-  migrate-schedule.ts
-  seed.ts
+  migrate-schedule.ts         # Backfills legacy flights/bookings to schedule/travelDate format
+  seed.ts                     # Seeds initial admin account and 48 daily/special flights
 ```
 
-## Schedule Types & Date-wise Availability
+---
 
-- **Daily / Regular Flights (`scheduleType: "daily"`):** `operatingDays` (`0..6`, Sun–Sat) ke hisaab se har week operate hoti hain (koi fixed `date` nahi). Users flight details page par agle 60 din ki operating dates me se apni `travelDate` choose kar sakte hain.
-- **Special Flights (`scheduleType: "special"`):** Ek specific `date` (`YYYY-MM-DD`) par chalti hain.
-- **Date-wise Seat Calculation:** `src/lib/flight-availability.ts` har `(flightId, travelDate)` ke liye confirmed bookings sum karke `seatsTotal - bookedSeats` calculate karta hai, isliye ek date par seats book ya cancel hone se doosri date ki availability affect nahi hoti.
+## Environment Variables
 
-## Setup & Run Locally
+Copy `.env.example` to `.env` for local development. Never commit `.env` or real secrets to version control.
 
-1. **Dependencies install karein:**
+| Variable | Required | Description |
+|---|---|---|
+| `MONGODB_URI` | Yes | MongoDB connection string (local MongoDB or MongoDB Atlas `mongodb+srv://...` URI) |
+| `JWT_SECRET` | Yes | Strong random secret string (at least 32 characters) used to sign JWT session cookies |
+| `ADMIN_EMAIL` | Seed only | Email address for the initial Admin user created by `npm run seed` |
+| `ADMIN_PASSWORD` | Seed only | Password for the initial Admin user created by `npm run seed` |
+
+---
+
+## Local Setup
+
+1. **Install dependencies:**
    ```bash
    npm install
    ```
 
-2. **Environment variables configure karein (`.env`):**
-   ```env
-   MONGODB_URI=
-   JWT_SECRET=
-   ADMIN_EMAIL=
-   ADMIN_PASSWORD=
+2. **Configure environment variables:**
+   Copy `.env.example` to `.env` and fill in your values:
+   ```bash
+   cp .env.example .env
    ```
-   *(Copy `.env.example` to `.env` and fill in your own strong values.)*
 
-3. **Sample flights database me seed karein (48 flights, next 30 days):**
+3. **Seed the database (Admin account + 48 sample Daily & Special flights):**
    ```bash
    npm run seed
    ```
+   *(If upgrading an older database from before schedule types were added, run `npm run migrate` first.)*
 
-4. **Development server chalayein:**
+4. **Start the development server:**
    ```bash
    npm run dev
    ```
-   Browser me `http://localhost:3000` kholen.
+   Open `http://localhost:3000` in your browser, and access the admin dashboard at `/admin` using your seeded `ADMIN_EMAIL` and `ADMIN_PASSWORD`.
+
+---
 
 ## Available Scripts
 
-- `npm run dev` — Development server start karein
-- `npm run build` — Production build aur TypeScript check chalayein
-- `npm run start` — Production server start karein
-- `npm run lint` — ESLint check chalayein
-- `npm run seed` — MongoDB me sample Daily/Special flights aur admin account seed karein
-- `npm run migrate` — Legacy flights ko `"special"` schedule aur bookings me `travelDate` backfill karein
+| Command | Purpose |
+|---|---|
+| `npm run dev` | Start Next.js development server |
+| `npm run build` | Run TypeScript checks and build production bundle |
+| `npm run start` | Start production server |
+| `npm run lint` | Run ESLint across the repository |
+| `npm run seed` | Seed Admin user and 48 Daily/Special flights using `.env` |
+| `npm run migrate` | Backfill legacy flights and bookings to the date-wise schedule model |
+
+---
+
+## Deploying to GitHub & Vercel
+
+1. **Verify Secrets Before Pushing to GitHub:**
+   - Ensure `.env` is ignored (`git check-ignore -v .env`) and `git ls-files` only tracks `.env.example` (never `.env`).
+   - Push the repository to GitHub:
+     ```bash
+     git push -u origin master
+     ```
+
+2. **Import Project into Vercel:**
+   - Log in to [Vercel](https://vercel.com/), click **Add New → Project**, and import your GitHub repository.
+   - Leave the framework preset as **Next.js** and root directory as `./`.
+
+3. **Configure Environment Variables in Vercel:**
+   - Note that `.env` is **not** uploaded to GitHub or Vercel.
+   - Go to **Project Settings → Environment Variables** in Vercel and add:
+     - `MONGODB_URI` (your MongoDB Atlas connection string)
+     - `JWT_SECRET` (a strong 32+ character production secret)
+     - `ADMIN_EMAIL` & `ADMIN_PASSWORD` (optional after seeding, required if you run seed from an environment using Vercel env vars)
+
+4. **Allow Serverless Access in MongoDB Atlas:**
+   - In MongoDB Atlas, go to **Security → Network Access → Add IP Address**.
+   - Allow access from anywhere (`0.0.0.0/0`) so Vercel's dynamic serverless functions can connect to your cluster.
+
+5. **Deploy & Seed Production Database:**
+   - Trigger **Deploy** in Vercel.
+   - To populate your production Atlas database with flights and the admin user, set `MONGODB_URI`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` to your production values in `.env` locally (without committing) and run:
+     ```bash
+     npm run seed
+     ```
+   - Open your deployed Vercel URL, click **Login**, and sign in with your production admin credentials to manage flights and bookings at `/admin`.
+
+> **Production Security Note:** Always generate a unique, high-entropy `JWT_SECRET` (32+ characters) and a strong `ADMIN_PASSWORD` for production — never reuse development credentials.
