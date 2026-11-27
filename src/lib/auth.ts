@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import type { NextRequest, NextResponse } from "next/server";
+import type { NextResponse } from "next/server";
 import { SignJWT, jwtVerify } from "jose";
 import type { AuthTokenPayload, UserRole } from "@/types";
 import { connectDB } from "@/lib/db";
@@ -97,17 +97,6 @@ export function clearAuthCookie(response: NextResponse): void {
 export async function getCurrentUser(): Promise<AuthTokenPayload | null> {
   const cookieStore = await cookies();
   const token = cookieStore.get(AUTH_COOKIE_NAME)?.value;
-  if (!token) {
-    return null;
-  }
-  return verifyAuthToken(token);
-}
-
-// Ye helper request object ke cookies se auth user verify karta hai. Input: NextRequest. Output: AuthTokenPayload ya null.
-export async function getAuthUserFromRequest(
-  request: NextRequest
-): Promise<AuthTokenPayload | null> {
-  const token = request.cookies.get(AUTH_COOKIE_NAME)?.value;
   if (!token) {
     return null;
   }

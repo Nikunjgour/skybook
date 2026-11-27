@@ -6,6 +6,7 @@ import {
   flightRunsOnDate,
   getAvailableSeats,
   getNextDates,
+  serializeFlight,
 } from "@/lib/flight-availability";
 import { getTodayDateString } from "@/lib/utils";
 import {
@@ -56,27 +57,10 @@ export async function GET(
 
     return successResponse(
       {
-        flight: {
-          id: flight._id.toString(),
-          airline: flight.airline,
-          airlineCode: flight.airlineCode,
-          flightNumber: flight.flightNumber,
-          from: flight.from,
-          fromCode: flight.fromCode,
-          to: flight.to,
-          toCode: flight.toCode,
-          scheduleType: flight.scheduleType ?? "special",
-          operatingDays: flight.operatingDays ?? [],
-          date: flight.scheduleType === "special" ? (flight.date ?? null) : null,
+        flight: serializeFlight(flight, {
           displayDate: targetDate,
-          departureTime: flight.departureTime,
-          arrivalTime: flight.arrivalTime,
-          duration: flight.duration,
-          price: flight.price,
-          seatsTotal: availability.seatsTotal,
           seatsAvailable,
-          status: flight.status ?? "scheduled",
-        },
+        }),
         runsOnSelectedDate: runsOnDate,
       },
       200

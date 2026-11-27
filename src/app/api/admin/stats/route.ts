@@ -1,29 +1,14 @@
 import { connectDB } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
-import UserModel, { type IUser } from "@/models/User";
-import FlightModel, { type IFlight } from "@/models/Flight";
+import UserModel from "@/models/User";
+import FlightModel from "@/models/Flight";
 import BookingModel from "@/models/Booking";
+import {
+  isPopulatedFlight,
+  isPopulatedUser,
+  serializeFlight,
+} from "@/lib/flight-availability";
 import { handleServerError, successResponse } from "@/lib/api-response";
-
-// Ye helper check karta hai ki populated flightId valid IFlight object hai ya sirf ObjectId. Input: unknown value. Output: boolean type predicate.
-function isPopulatedFlight(value: unknown): value is IFlight {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "airline" in value &&
-    "flightNumber" in value
-  );
-}
-
-// Ye helper check karta hai ki populated userId valid IUser summary object hai ya sirf ObjectId. Input: unknown value. Output: boolean type predicate.
-function isPopulatedUser(value: unknown): value is IUser {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "email" in value &&
-    "name" in value
-  );
-}
 
 // Ye GET handler admin dashboard ke liye total users, flights, bookings, total booking value, aaj ki bookings aur recent 5 bookings return karta hai. Input: admin session cookie. Output: 200 AdminStats JSON ya 401/403 error.
 export async function GET() {
@@ -99,31 +84,10 @@ export async function GET() {
             }
           : null,
         flight: flightDoc
-          ? {
-              id: flightDoc._id.toString(),
-              airline: flightDoc.airline,
-              airlineCode: flightDoc.airlineCode,
-              flightNumber: flightDoc.flightNumber,
-              from: flightDoc.from,
-              fromCode: flightDoc.fromCode,
-              to: flightDoc.to,
-              toCode: flightDoc.toCode,
-              scheduleType: flightDoc.scheduleType ?? "special",
-              operatingDays: flightDoc.operatingDays ?? [],
-              date:
-                flightDoc.scheduleType === "special"
-                  ? (flightDoc.date ?? null)
-                  : null,
+          ? serializeFlight(flightDoc, {
               displayDate: travelDate,
-              departureTime: flightDoc.departureTime,
-              arrivalTime: flightDoc.arrivalTime,
-              duration: flightDoc.duration,
-              price: flightDoc.price,
-              seatsTotal:
-                flightDoc.seatsTotal ?? flightDoc.seatsAvailable ?? 60,
               seatsAvailable: flightDoc.seatsAvailable ?? 0,
-              status: flightDoc.status ?? "scheduled",
-            }
+            })
           : null,
       };
     });

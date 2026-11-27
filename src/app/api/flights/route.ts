@@ -7,18 +7,14 @@ import {
   getBookedSeatsCount,
   getBookedSeatsMapForDate,
   getNextDates,
+  serializeFlight,
 } from "@/lib/flight-availability";
-import { getTodayDateString } from "@/lib/utils";
+import { escapeRegex, getTodayDateString } from "@/lib/utils";
 import {
   errorResponse,
   handleServerError,
   successResponse,
 } from "@/lib/api-response";
-
-// Ye helper regex special characters ko escape karta hai taaki safe case-insensitive search ho sake. Input: string. Output: escaped regex string.
-function escapeRegex(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
 
 // Ye GET handler from/to/date ke basis par daily aur special flights filter karke har flight ki date-wise seatsAvailable return karta hai. Input: NextRequest URL searchParams. Output: 200 matching flights list.
 export async function GET(request: NextRequest) {
@@ -110,27 +106,10 @@ export async function GET(request: NextRequest) {
         const booked = bookedMap.get(id) ?? 0;
         const seatsAvailable = Math.max(0, seatsTotal - booked);
 
-        return {
-          id,
-          airline: flight.airline,
-          airlineCode: flight.airlineCode,
-          flightNumber: flight.flightNumber,
-          from: flight.from,
-          fromCode: flight.fromCode,
-          to: flight.to,
-          toCode: flight.toCode,
-          scheduleType: flight.scheduleType ?? "special",
-          operatingDays: flight.operatingDays ?? [],
-          date: flight.scheduleType === "special" ? (flight.date ?? null) : null,
+        return serializeFlight(flight, {
           displayDate: date,
-          departureTime: flight.departureTime,
-          arrivalTime: flight.arrivalTime,
-          duration: flight.duration,
-          price: flight.price,
-          seatsTotal,
           seatsAvailable,
-          status: flight.status ?? "scheduled",
-        };
+        });
       });
 
       return successResponse({ flights: formattedFlights }, 200);
@@ -146,7 +125,6 @@ export async function GET(request: NextRequest) {
 
     const formattedFlights = await Promise.all(
       upcomingFlights.map(async (flight) => {
-        const id = flight._id.toString();
         const seatsTotal = Math.max(
           1,
           flight.seatsTotal ?? flight.seatsAvailable ?? 60
@@ -157,27 +135,10 @@ export async function GET(request: NextRequest) {
         const booked = await getBookedSeatsCount(flight._id, referenceDate);
         const seatsAvailable = Math.max(0, seatsTotal - booked);
 
-        return {
-          id,
-          airline: flight.airline,
-          airlineCode: flight.airlineCode,
-          flightNumber: flight.flightNumber,
-          from: flight.from,
-          fromCode: flight.fromCode,
-          to: flight.to,
-          toCode: flight.toCode,
-          scheduleType: flight.scheduleType ?? "special",
-          operatingDays: flight.operatingDays ?? [],
-          date: flight.scheduleType === "special" ? (flight.date ?? null) : null,
+        return serializeFlight(flight, {
           displayDate: referenceDate,
-          departureTime: flight.departureTime,
-          arrivalTime: flight.arrivalTime,
-          duration: flight.duration,
-          price: flight.price,
-          seatsTotal,
           seatsAvailable,
-          status: flight.status ?? "scheduled",
-        };
+        });
       })
     );
 

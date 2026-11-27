@@ -1,11 +1,65 @@
 import mongoose, { type Types } from "mongoose";
 import type { Flight } from "@/types";
 import FlightModel, { type IFlight } from "@/models/Flight";
+import { type IUser } from "@/models/User";
 import BookingModel, {
   generateBookingCode,
   type IBooking,
 } from "@/models/Booking";
 import { getTodayDateString, getWeekdayFromDateString } from "@/lib/utils";
+
+// Ye helper check karta hai ki populated flightId field ek valid IFlight document hai ya sirf ObjectId. Input: unknown value. Output: boolean type predicate.
+export function isPopulatedFlight(value: unknown): value is IFlight {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "airline" in value &&
+    "flightNumber" in value
+  );
+}
+
+// Ye helper check karta hai ki populated userId field ek valid IUser summary object hai ya sirf ObjectId. Input: unknown value. Output: boolean type predicate.
+export function isPopulatedUser(value: unknown): value is IUser {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "email" in value &&
+    "name" in value
+  );
+}
+
+// Ye helper Mongoose IFlight document ko safe JSON-serializable Flight object me convert karta hai. Input: IFlight doc aur optional displayDate/seatsAvailable. Output: Flight object.
+export function serializeFlight(
+  flight: IFlight,
+  options: { displayDate?: string | null; seatsAvailable?: number } = {}
+): Flight {
+  const seatsTotal = Math.max(
+    1,
+    flight.seatsTotal ?? flight.seatsAvailable ?? 60
+  );
+  return {
+    id: flight._id.toString(),
+    airline: flight.airline,
+    airlineCode: flight.airlineCode,
+    flightNumber: flight.flightNumber,
+    from: flight.from,
+    fromCode: flight.fromCode,
+    to: flight.to,
+    toCode: flight.toCode,
+    scheduleType: flight.scheduleType ?? "special",
+    operatingDays: flight.operatingDays ?? [],
+    date: flight.scheduleType === "special" ? (flight.date ?? null) : null,
+    displayDate: options.displayDate ?? null,
+    departureTime: flight.departureTime,
+    arrivalTime: flight.arrivalTime,
+    duration: flight.duration,
+    price: flight.price,
+    seatsTotal,
+    seatsAvailable:
+      options.seatsAvailable ?? flight.seatsAvailable ?? seatsTotal,
+    status: flight.status ?? "scheduled",
+  };
+}
 
 type ScheduleFlightLike = Pick<
   IFlight | Flight,

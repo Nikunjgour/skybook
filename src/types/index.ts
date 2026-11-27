@@ -107,14 +107,6 @@ export interface PopularDestination {
 // Ye type flight departure time ke filter slots ko define karta hai
 export type TimeSlot = "morning" | "afternoon" | "evening" | "night";
 
-// Ye type flight search query parameters ke liye use hota hai
-export interface FlightSearchParams {
-  from?: string;
-  to?: string;
-  date?: string;
-  passengers?: number;
-}
-
 // Ye type JWT token ke andar store hone wale authenticated user payload ko define karta hai
 export interface AuthTokenPayload {
   userId: string;

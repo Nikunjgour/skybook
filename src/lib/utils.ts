@@ -113,6 +113,17 @@ export function cn(...classes: Array<string | undefined | false | null>): string
   return classes.filter(Boolean).join(" ");
 }
 
+// Ye helper regex special characters ko escape karta hai taaki safe case-insensitive search queries chal sakein. Input: string. Output: escaped regex string.
+export function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+// Ye helper "HH:MM" 24-hour time string ko midnight se total minutes me convert karta hai. Input: "HH:MM" string. Output: minutes number.
+export function timeToMinutes(timeStr: string): number {
+  const [hours, minutes] = timeStr.split(":").map(Number);
+  return hours * 60 + minutes;
+}
+
 // Ye function numeric amount ko ₹ (Indian Rupee) format me dikhata hai. Input: amount number. Output: formatted ₹ string.
 export function formatPrice(amount: number): string {
   return new Intl.NumberFormat("en-IN", {

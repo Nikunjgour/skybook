@@ -3,12 +3,8 @@ import { connectDB } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
 import UserModel from "@/models/User";
 import BookingModel from "@/models/Booking";
+import { escapeRegex } from "@/lib/utils";
 import { handleServerError, successResponse } from "@/lib/api-response";
-
-// Ye helper regex special characters ko escape karta hai safe search ke liye. Input: text string. Output: escaped regex string.
-function escapeRegex(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
 
 // Ye GET handler admin ke liye saare users (bina passwordHash ke) search, role, block status, bookingsCount aur pagination ke saath return karta hai. Input: query params. Output: 200 users + pagination.
 export async function GET(request: NextRequest) {

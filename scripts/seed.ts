@@ -199,7 +199,7 @@ async function seedAdminUser(): Promise<void> {
     { upsert: true, returnDocument: "after", setDefaultsOnInsert: true }
   );
 
-  console.log(`Admin user ready: ${adminEmail}`);
+  process.stdout.write(`Admin user ready: ${adminEmail}\n`);
 }
 
 // Ye main seed function admin user seed karta hai aur purani flights replace karke daily/special flights database me insert karta hai. Input: koi nahi. Output: Promise<void>.
@@ -213,13 +213,13 @@ async function seedDatabase(): Promise<void> {
   const sampleFlights = buildSeedFlights();
   const inserted = await FlightModel.insertMany(sampleFlights);
 
-  console.log(`Seed complete: ${inserted.length} flights database me add ho gayi.`);
+  process.stdout.write(`Seed complete: ${inserted.length} flights added to the database.\n`);
   await mongoose.disconnect();
 }
 
 seedDatabase().catch(async (error: unknown) => {
   const message = error instanceof Error ? error.message : "Unknown seed error";
-  console.error("Seed script fail ho gayi:", message);
+  process.stderr.write(`Seed script failed: ${message}\n`);
   await mongoose.disconnect().catch(() => undefined);
   process.exit(1);
 });

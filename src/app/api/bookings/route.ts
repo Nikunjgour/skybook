@@ -1,24 +1,17 @@
 import { connectDB } from "@/lib/db";
 import BookingModel from "@/models/Booking";
-import { type IFlight } from "@/models/Flight";
 import { getCurrentUser } from "@/lib/auth";
-import { createDateBookingSafely } from "@/lib/flight-availability";
+import {
+  createDateBookingSafely,
+  isPopulatedFlight,
+  serializeFlight,
+} from "@/lib/flight-availability";
 import { createBookingSchema, getZodErrorMessage } from "@/lib/validations";
 import {
   errorResponse,
   handleServerError,
   successResponse,
 } from "@/lib/api-response";
-
-// Ye helper check karta hai ki populated flightId field ek valid IFlight document hai ya sirf ObjectId. Input: unknown flight value. Output: boolean type predicate.
-function isPopulatedFlight(value: unknown): value is IFlight {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "airline" in value &&
-    "flightNumber" in value
-  );
-}
 
 // Ye GET handler sirf logged-in user ki apni bookings list (travelDate ke saath) return karta hai. Input: auth cookie. Output: 200 user bookings array ya 401 Unauthorized.
 export async function GET() {
@@ -55,31 +48,10 @@ export async function GET() {
         status: booking.status,
         createdAt: booking.createdAt.toISOString(),
         flight: populated
-          ? {
-              id: populated._id.toString(),
-              airline: populated.airline,
-              airlineCode: populated.airlineCode,
-              flightNumber: populated.flightNumber,
-              from: populated.from,
-              fromCode: populated.fromCode,
-              to: populated.to,
-              toCode: populated.toCode,
-              scheduleType: populated.scheduleType ?? "special",
-              operatingDays: populated.operatingDays ?? [],
-              date:
-                populated.scheduleType === "special"
-                  ? (populated.date ?? null)
-                  : null,
+          ? serializeFlight(populated, {
               displayDate: booking.travelDate || populated.date || null,
-              departureTime: populated.departureTime,
-              arrivalTime: populated.arrivalTime,
-              duration: populated.duration,
-              price: populated.price,
-              seatsTotal:
-                populated.seatsTotal ?? populated.seatsAvailable ?? 60,
               seatsAvailable: populated.seatsAvailable ?? 0,
-              status: populated.status ?? "scheduled",
-            }
+            })
           : null,
       };
     });
@@ -142,31 +114,10 @@ export async function POST(request: Request) {
           bookingCode: newBooking.bookingCode,
           status: newBooking.status,
           createdAt: newBooking.createdAt.toISOString(),
-          flight: {
-            id: updatedFlight._id.toString(),
-            airline: updatedFlight.airline,
-            airlineCode: updatedFlight.airlineCode,
-            flightNumber: updatedFlight.flightNumber,
-            from: updatedFlight.from,
-            fromCode: updatedFlight.fromCode,
-            to: updatedFlight.to,
-            toCode: updatedFlight.toCode,
-            scheduleType: updatedFlight.scheduleType ?? "special",
-            operatingDays: updatedFlight.operatingDays ?? [],
-            date:
-              updatedFlight.scheduleType === "special"
-                ? (updatedFlight.date ?? null)
-                : null,
+          flight: serializeFlight(updatedFlight, {
             displayDate: newBooking.travelDate,
-            departureTime: updatedFlight.departureTime,
-            arrivalTime: updatedFlight.arrivalTime,
-            duration: updatedFlight.duration,
-            price: updatedFlight.price,
-            seatsTotal:
-              updatedFlight.seatsTotal ?? updatedFlight.seatsAvailable ?? 60,
             seatsAvailable,
-            status: updatedFlight.status ?? "scheduled",
-          },
+          }),
         },
       },
       201

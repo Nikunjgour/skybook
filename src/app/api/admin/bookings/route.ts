@@ -3,40 +3,20 @@ import type { NextRequest } from "next/server";
 import { connectDB } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
 import BookingModel from "@/models/Booking";
-import { type IFlight } from "@/models/Flight";
-import UserModel, { type IUser } from "@/models/User";
-import { createDateBookingSafely } from "@/lib/flight-availability";
+import UserModel from "@/models/User";
+import {
+  createDateBookingSafely,
+  isPopulatedFlight,
+  isPopulatedUser,
+  serializeFlight,
+} from "@/lib/flight-availability";
+import { escapeRegex } from "@/lib/utils";
 import { adminCreateBookingSchema, getZodErrorMessage } from "@/lib/validations";
 import {
   errorResponse,
   handleServerError,
   successResponse,
 } from "@/lib/api-response";
-
-// Ye helper regex special characters ko escape karta hai safe search ke liye. Input: text string. Output: escaped regex string.
-function escapeRegex(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-// Ye helper check karta hai ki populated flightId valid IFlight document hai. Input: unknown value. Output: boolean type predicate.
-function isPopulatedFlight(value: unknown): value is IFlight {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "airline" in value &&
-    "flightNumber" in value
-  );
-}
-
-// Ye helper check karta hai ki populated userId valid IUser summary hai. Input: unknown value. Output: boolean type predicate.
-function isPopulatedUser(value: unknown): value is IUser {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "email" in value &&
-    "name" in value
-  );
-}
 
 // Ye GET handler admin ko saari bookings (travelDate ke saath) status, flightId, userId, search aur pagination ke saath return karta hai. Input: query params. Output: 200 bookings + pagination.
 export async function GET(request: NextRequest) {
@@ -133,31 +113,10 @@ export async function GET(request: NextRequest) {
             }
           : null,
         flight: flightDoc
-          ? {
-              id: flightDoc._id.toString(),
-              airline: flightDoc.airline,
-              airlineCode: flightDoc.airlineCode,
-              flightNumber: flightDoc.flightNumber,
-              from: flightDoc.from,
-              fromCode: flightDoc.fromCode,
-              to: flightDoc.to,
-              toCode: flightDoc.toCode,
-              scheduleType: flightDoc.scheduleType ?? "special",
-              operatingDays: flightDoc.operatingDays ?? [],
-              date:
-                flightDoc.scheduleType === "special"
-                  ? (flightDoc.date ?? null)
-                  : null,
+          ? serializeFlight(flightDoc, {
               displayDate: travelDate,
-              departureTime: flightDoc.departureTime,
-              arrivalTime: flightDoc.arrivalTime,
-              duration: flightDoc.duration,
-              price: flightDoc.price,
-              seatsTotal:
-                flightDoc.seatsTotal ?? flightDoc.seatsAvailable ?? 60,
               seatsAvailable: flightDoc.seatsAvailable ?? 0,
-              status: flightDoc.status ?? "scheduled",
-            }
+            })
           : null,
       };
     });
@@ -253,31 +212,10 @@ export async function POST(request: NextRequest) {
             name: targetUser.name,
             email: targetUser.email,
           },
-          flight: {
-            id: updatedFlight._id.toString(),
-            airline: updatedFlight.airline,
-            airlineCode: updatedFlight.airlineCode,
-            flightNumber: updatedFlight.flightNumber,
-            from: updatedFlight.from,
-            fromCode: updatedFlight.fromCode,
-            to: updatedFlight.to,
-            toCode: updatedFlight.toCode,
-            scheduleType: updatedFlight.scheduleType ?? "special",
-            operatingDays: updatedFlight.operatingDays ?? [],
-            date:
-              updatedFlight.scheduleType === "special"
-                ? (updatedFlight.date ?? null)
-                : null,
+          flight: serializeFlight(updatedFlight, {
             displayDate: newBooking.travelDate,
-            departureTime: updatedFlight.departureTime,
-            arrivalTime: updatedFlight.arrivalTime,
-            duration: updatedFlight.duration,
-            price: updatedFlight.price,
-            seatsTotal:
-              updatedFlight.seatsTotal ?? updatedFlight.seatsAvailable ?? 60,
             seatsAvailable,
-            status: updatedFlight.status ?? "scheduled",
-          },
+          }),
         },
       },
       201

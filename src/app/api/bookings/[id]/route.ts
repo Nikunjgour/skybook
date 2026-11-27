@@ -2,9 +2,12 @@ import mongoose from "mongoose";
 import type { NextRequest } from "next/server";
 import { connectDB } from "@/lib/db";
 import BookingModel, { cancelBookingAndRestoreSeats } from "@/models/Booking";
-import { type IFlight } from "@/models/Flight";
 import { getCurrentUser } from "@/lib/auth";
-import { getBookedSeatsCount } from "@/lib/flight-availability";
+import {
+  getBookedSeatsCount,
+  isPopulatedFlight,
+  serializeFlight,
+} from "@/lib/flight-availability";
 import {
   errorResponse,
   handleServerError,
@@ -13,16 +16,6 @@ import {
 
 interface BookingRouteContext {
   params: Promise<{ id: string }>;
-}
-
-// Ye helper check karta hai ki populated flightId object IFlight fields rakhta hai ya nahi. Input: unknown value. Output: boolean type predicate.
-function isPopulatedFlight(value: unknown): value is IFlight {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "airline" in value &&
-    "flightNumber" in value
-  );
 }
 
 // Ye GET handler kisi ek booking ki detail (travelDate aur populated flight ke saath) sirf booking owner ko return karta hai. Input: route param id aur auth cookie. Output: 200 booking object ya 401/403/404 error.
@@ -85,31 +78,10 @@ export async function GET(
           status: booking.status,
           createdAt: booking.createdAt.toISOString(),
           flight: populated
-            ? {
-                id: populated._id.toString(),
-                airline: populated.airline,
-                airlineCode: populated.airlineCode,
-                flightNumber: populated.flightNumber,
-                from: populated.from,
-                fromCode: populated.fromCode,
-                to: populated.to,
-                toCode: populated.toCode,
-                scheduleType: populated.scheduleType ?? "special",
-                operatingDays: populated.operatingDays ?? [],
-                date:
-                  populated.scheduleType === "special"
-                    ? (populated.date ?? null)
-                    : null,
+            ? serializeFlight(populated, {
                 displayDate: travelDate,
-                departureTime: populated.departureTime,
-                arrivalTime: populated.arrivalTime,
-                duration: populated.duration,
-                price: populated.price,
-                seatsTotal:
-                  populated.seatsTotal ?? populated.seatsAvailable ?? 60,
                 seatsAvailable: seatsAvailableForDate,
-                status: populated.status ?? "scheduled",
-              }
+              })
             : null,
         },
       },

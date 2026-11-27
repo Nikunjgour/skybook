@@ -85,8 +85,8 @@ async function migrateSchedule(): Promise<void> {
     bookingsUpdated += 1;
   }
 
-  console.log(
-    `Migration complete: ${flightsUpdated} flights updated, ${bookingsUpdated} bookings updated.`
+  process.stdout.write(
+    `Migration complete: ${flightsUpdated} flights updated, ${bookingsUpdated} bookings updated.\n`
   );
   await mongoose.disconnect();
 }
@@ -94,7 +94,7 @@ async function migrateSchedule(): Promise<void> {
 migrateSchedule().catch(async (error: unknown) => {
   const message =
     error instanceof Error ? error.message : "Unknown migration error";
-  console.error("Migration script fail ho gayi:", message);
+  process.stderr.write(`Migration script failed: ${message}\n`);
   await mongoose.disconnect().catch(() => undefined);
   process.exit(1);
 });

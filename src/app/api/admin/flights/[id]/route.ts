@@ -4,13 +4,18 @@ import { connectDB } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
 import FlightModel from "@/models/Flight";
 import BookingModel from "@/models/Booking";
-import { type IUser } from "@/models/User";
-import { flightRunsOnDate, getBookedSeatsCount } from "@/lib/flight-availability";
+import {
+  flightRunsOnDate,
+  getBookedSeatsCount,
+  isPopulatedUser,
+  serializeFlight,
+} from "@/lib/flight-availability";
 import { adminFlightUpdateSchema, getZodErrorMessage } from "@/lib/validations";
 import {
   calculateDuration,
   getTodayDateString,
   getWeekdayFromDateString,
+  timeToMinutes,
 } from "@/lib/utils";
 import {
   errorResponse,
@@ -20,22 +25,6 @@ import {
 
 interface AdminFlightRouteContext {
   params: Promise<{ id: string }>;
-}
-
-// Ye helper HH:MM time string ko minutes me convert karta hai. Input: HH:MM string. Output: minutes number.
-function timeToMinutes(timeStr: string): number {
-  const [hours, minutes] = timeStr.split(":").map(Number);
-  return hours * 60 + minutes;
-}
-
-// Ye helper check karta hai ki populated userId valid IUser object hai ya sirf ObjectId. Input: unknown value. Output: boolean type predicate.
-function isPopulatedUser(value: unknown): value is IUser {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "email" in value &&
-    "name" in value
-  );
 }
 
 // Ye GET handler admin ke liye ek flight aur optional ?date= par us date ki seats (total, booked, available) + bookings return karta hai. Input: route param id aur query date. Output: 200 flight + selectedDate + bookings.
@@ -119,26 +108,11 @@ export async function GET(
     return successResponse(
       {
         flight: {
-          id: flight._id.toString(),
-          airline: flight.airline,
-          airlineCode: flight.airlineCode,
-          flightNumber: flight.flightNumber,
-          from: flight.from,
-          fromCode: flight.fromCode,
-          to: flight.to,
-          toCode: flight.toCode,
-          scheduleType: flight.scheduleType ?? "special",
-          operatingDays: flight.operatingDays ?? [],
-          date:
-            flight.scheduleType === "special" ? (flight.date ?? null) : null,
-          displayDate: selectedDate,
-          departureTime: flight.departureTime,
-          arrivalTime: flight.arrivalTime,
-          duration: flight.duration,
-          price: flight.price,
-          seatsTotal,
+          ...serializeFlight(flight, {
+            displayDate: selectedDate,
+            seatsAvailable,
+          }),
           bookedSeats,
-          seatsAvailable,
           status: flight.status ?? "scheduled",
         },
         selectedDate,
@@ -323,28 +297,11 @@ export async function PATCH(
     return successResponse(
       {
         flight: {
-          id: existingFlight._id.toString(),
-          airline: existingFlight.airline,
-          airlineCode: existingFlight.airlineCode,
-          flightNumber: existingFlight.flightNumber,
-          from: existingFlight.from,
-          fromCode: existingFlight.fromCode,
-          to: existingFlight.to,
-          toCode: existingFlight.toCode,
-          scheduleType: existingFlight.scheduleType,
-          operatingDays: existingFlight.operatingDays,
-          date:
-            existingFlight.scheduleType === "special"
-              ? (existingFlight.date ?? null)
-              : null,
-          displayDate: refDate,
-          departureTime: existingFlight.departureTime,
-          arrivalTime: existingFlight.arrivalTime,
-          duration: existingFlight.duration,
-          price: existingFlight.price,
-          seatsTotal: existingFlight.seatsTotal,
+          ...serializeFlight(existingFlight, {
+            displayDate: refDate,
+            seatsAvailable: Math.max(0, existingFlight.seatsTotal - bookedRef),
+          }),
           bookedSeats: bookedRef,
-          seatsAvailable: Math.max(0, existingFlight.seatsTotal - bookedRef),
           status: existingFlight.status,
         },
       },

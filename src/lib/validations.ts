@@ -1,14 +1,8 @@
 import { z } from "zod";
-import { getTodayDateString } from "@/lib/utils";
+import { getTodayDateString, timeToMinutes } from "@/lib/utils";
 
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_REGEX = /^([01]\d|2[0-3]):([0-5]\d)$/;
-
-// Ye helper HH:MM string ko minutes me convert karta hai taaki arrival > departure validate ho sake. Input: HH:MM time string. Output: total minutes number.
-function timeToMinutes(timeStr: string): number {
-  const [hours, minutes] = timeStr.split(":").map(Number);
-  return hours * 60 + minutes;
-}
 
 // Ye Zod schema user signup request body (name, email, password) validate karta hai
 export const signupSchema = z.object({

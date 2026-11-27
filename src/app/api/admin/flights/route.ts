@@ -5,11 +5,13 @@ import FlightModel from "@/models/Flight";
 import {
   getBookedSeatsCount,
   getNextDates,
+  serializeFlight,
 } from "@/lib/flight-availability";
 import { adminFlightSchema, getZodErrorMessage } from "@/lib/validations";
 import {
   POPULAR_CITIES,
   calculateDuration,
+  escapeRegex,
   getTodayDateString,
 } from "@/lib/utils";
 import {
@@ -25,11 +27,6 @@ const AIRLINE_CODE_MAP: Record<string, string> = {
   "akasa air": "QP",
   spicejet: "SG",
 };
-
-// Ye helper regex special characters escape karta hai safe search queries ke liye. Input: text string. Output: escaped regex string.
-function escapeRegex(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
 
 // Ye helper city naam se 3-letter airport code derive karta hai agar code na diya gaya ho. Input: city string aur optional code. Output: uppercase airport code string.
 function resolveCityCode(city: string, providedCode?: string): string {
@@ -112,7 +109,6 @@ export async function GET(request: NextRequest) {
 
     const flights = await Promise.all(
       flightsDocs.map(async (flight) => {
-        const id = flight._id.toString();
         const seatsTotal = Math.max(
           1,
           flight.seatsTotal ?? flight.seatsAvailable ?? 60
@@ -125,26 +121,8 @@ export async function GET(request: NextRequest) {
         const seatsAvailable = Math.max(0, seatsTotal - bookedSeats);
 
         return {
-          id,
-          airline: flight.airline,
-          airlineCode: flight.airlineCode,
-          flightNumber: flight.flightNumber,
-          from: flight.from,
-          fromCode: flight.fromCode,
-          to: flight.to,
-          toCode: flight.toCode,
-          scheduleType: flight.scheduleType ?? "special",
-          operatingDays: flight.operatingDays ?? [],
-          date:
-            flight.scheduleType === "special" ? (flight.date ?? null) : null,
-          displayDate: refDate,
-          departureTime: flight.departureTime,
-          arrivalTime: flight.arrivalTime,
-          duration: flight.duration,
-          price: flight.price,
-          seatsTotal,
+          ...serializeFlight(flight, { displayDate: refDate, seatsAvailable }),
           bookedSeats,
-          seatsAvailable,
           status: flight.status ?? "scheduled",
         };
       })
