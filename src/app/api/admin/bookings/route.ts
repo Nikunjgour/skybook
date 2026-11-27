@@ -18,6 +18,9 @@ import {
   successResponse,
 } from "@/lib/api-response";
 
+// Admin bookings list hamesha real-time rakhne ke liye dynamic force karte hain
+export const dynamic = "force-dynamic";
+
 // Ye GET handler admin ko saari bookings (travelDate ke saath) status, flightId, userId, search aur pagination ke saath return karta hai. Input: query params. Output: 200 bookings + pagination.
 export async function GET(request: NextRequest) {
   try {

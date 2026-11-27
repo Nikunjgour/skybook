@@ -8,6 +8,9 @@ import {
   successResponse,
 } from "@/lib/api-response";
 
+// Admin booking cancel route ko dynamic rakhte hain
+export const dynamic = "force-dynamic";
+
 interface AdminBookingRouteContext {
   params: Promise<{ id: string }>;
 }

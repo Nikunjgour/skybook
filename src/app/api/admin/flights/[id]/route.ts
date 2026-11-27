@@ -24,6 +24,9 @@ import {
   successResponse,
 } from "@/lib/api-response";
 
+// Admin flight date-wise seat map aur bookings live rakhne ke liye dynamic force karte hain
+export const dynamic = "force-dynamic";
+
 interface AdminFlightRouteContext {
   params: Promise<{ id: string }>;
 }

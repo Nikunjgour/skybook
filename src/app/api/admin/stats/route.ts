@@ -10,6 +10,9 @@ import {
 } from "@/lib/flight-availability";
 import { handleServerError, successResponse } from "@/lib/api-response";
 
+// Admin dashboard stats aur recent bookings hamesha real-time rakhne ke liye dynamic force karte hain
+export const dynamic = "force-dynamic";
+
 // Ye GET handler admin dashboard ke liye total users, flights, bookings, total booking value, aaj ki bookings aur recent 5 bookings return karta hai. Input: admin session cookie. Output: 200 AdminStats JSON ya 401/403 error.
 export async function GET() {
   try {

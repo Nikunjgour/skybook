@@ -14,6 +14,9 @@ import {
   successResponse,
 } from "@/lib/api-response";
 
+// Ticket aur booking status hamesha fresh lane ke liye dynamic force karte hain
+export const dynamic = "force-dynamic";
+
 interface BookingRouteContext {
   params: Promise<{ id: string }>;
 }

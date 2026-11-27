@@ -7,6 +7,9 @@ import {
   successResponse,
 } from "@/lib/api-response";
 
+// Current user session aur block status hamesha fresh verify karne ke liye dynamic force karte hain
+export const dynamic = "force-dynamic";
+
 // Ye GET handler current logged-in user ki fresh safe details (role aur isBlocked ke saath, bina passwordHash) return karta hai. Input: request cookie. Output: 200 user object ya 401/403 error.
 export async function GET() {
   try {

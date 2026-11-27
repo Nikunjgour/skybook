@@ -20,6 +20,9 @@ import {
   successResponse,
 } from "@/lib/api-response";
 
+// Admin flights aur occupancy summary hamesha live database se lane ke liye dynamic force karte hain
+export const dynamic = "force-dynamic";
+
 const AIRLINE_CODE_MAP: Record<string, string> = {
   indigo: "6E",
   "air india": "AI",

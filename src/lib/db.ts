@@ -73,6 +73,7 @@ async function connectWithFallback(mongoUri: string): Promise<typeof mongoose> {
   const options: mongoose.ConnectOptions = {
     bufferCommands: false,
     serverSelectionTimeoutMS: 8000,
+    maxPoolSize: 10,
   };
 
   if (mongoUri.startsWith("mongodb+srv://")) {
@@ -97,16 +98,22 @@ async function connectWithFallback(mongoUri: string): Promise<typeof mongoose> {
   }
 }
 
-// Ye function MongoDB se cached connection banata ya existing connection return karta hai. Input: koi nahi (env se MONGODB_URI leta hai). Output: connected Mongoose instance.
+// Ye function MongoDB se cached connection banata ya existing active connection return karta hai (serverless safe). Input: koi nahi (env se MONGODB_URI leta hai). Output: connected Mongoose instance.
 export async function connectDB(): Promise<typeof mongoose> {
-  if (cached.conn) {
+  if (cached.conn && mongoose.connection.readyState === 1) {
     return cached.conn;
+  }
+
+  // Agar serverless container me purana connection drop ho gaya ho to cache reset karte hain
+  if (cached.conn && mongoose.connection.readyState !== 1) {
+    cached.conn = null;
+    cached.promise = null;
   }
 
   const mongoUri = process.env.MONGODB_URI;
   if (!mongoUri) {
     throw new Error(
-      "MONGODB_URI environment variable is missing. Please set it in your .env file."
+      "MONGODB_URI environment variable is missing. Please configure it in .env or your deployment environment."
     );
   }
 

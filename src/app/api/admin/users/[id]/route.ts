@@ -11,6 +11,9 @@ import {
   successResponse,
 } from "@/lib/api-response";
 
+// Admin user mutation route ko dynamic rakhte hain
+export const dynamic = "force-dynamic";
+
 interface AdminUserRouteContext {
   params: Promise<{ id: string }>;
 }

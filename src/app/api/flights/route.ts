@@ -16,6 +16,9 @@ import {
   successResponse,
 } from "@/lib/api-response";
 
+// Har flight search request par live DB seat availability lane ke liye route ko dynamic rakhte hain
+export const dynamic = "force-dynamic";
+
 // Ye GET handler from/to/date ke basis par daily aur special flights filter karke har flight ki date-wise seatsAvailable return karta hai. Input: NextRequest URL searchParams. Output: 200 matching flights list.
 export async function GET(request: NextRequest) {
   try {

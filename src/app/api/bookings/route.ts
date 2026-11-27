@@ -13,6 +13,9 @@ import {
   successResponse,
 } from "@/lib/api-response";
 
+// Live user bookings hamesha fresh database se lane ke liye dynamic force karte hain
+export const dynamic = "force-dynamic";
+
 // Ye GET handler sirf logged-in active user ki apni bookings list (travelDate ke saath) return karta hai. Input: auth cookie. Output: 200 user bookings array ya 401/403 error.
 export async function GET() {
   try {

@@ -6,6 +6,9 @@ import BookingModel from "@/models/Booking";
 import { escapeRegex } from "@/lib/utils";
 import { handleServerError, successResponse } from "@/lib/api-response";
 
+// Admin users list aur booking counts hamesha fresh lane ke liye dynamic force karte hain
+export const dynamic = "force-dynamic";
+
 // Ye GET handler admin ke liye saare users (bina passwordHash ke) search, role, block status, bookingsCount aur pagination ke saath return karta hai. Input: query params. Output: 200 users + pagination.
 export async function GET(request: NextRequest) {
   try {

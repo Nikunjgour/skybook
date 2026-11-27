@@ -15,6 +15,9 @@ import {
   successResponse,
 } from "@/lib/api-response";
 
+// Har flight detail request par live date-wise availability compute karne ke liye dynamic force karte hain
+export const dynamic = "force-dynamic";
+
 interface FlightRouteContext {
   params: Promise<{ id: string }>;
 }
