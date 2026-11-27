@@ -242,6 +242,68 @@ export const adminUpdateUserSchema = z
     }
   );
 
+// Ye helper empty string ko null me convert karta hai taaki Gemini JSON fields cleanly validate hon. Input: unknown value. Output: trimmed string ya null.
+function emptyStringToNull(value: unknown): unknown {
+  if (typeof value === "string" && value.trim() === "") {
+    return null;
+  }
+  return value;
+}
+
+// Ye Zod schema AI chat history ke ek single turn (role aur text) ko validate karta hai
+export const aiChatHistoryItemSchema = z.object({
+  role: z.enum(["user", "assistant"]),
+  text: z
+    .string()
+    .trim()
+    .min(1, "History message cannot be empty.")
+    .max(1000, "History message cannot exceed 1000 characters."),
+});
+
+// Ye Zod schema POST /api/ai/chat request body (message 1-500 chars aur max 6 history items) validate karta hai
+export const aiChatRequestSchema = z.object({
+  message: z
+    .string()
+    .trim()
+    .min(1, "Please enter a message.")
+    .max(500, "Message cannot exceed 500 characters."),
+  history: z
+    .array(aiChatHistoryItemSchema)
+    .max(6, "Chat history can contain at most 6 messages.")
+    .optional()
+    .default([]),
+});
+
+// Ye Zod schema Gemini Step 1 ke intent JSON output ko validate karta hai
+export const aiIntentSchema = z.object({
+  intent: z.enum(["flight_search", "general"]),
+  from: z.preprocess(
+    emptyStringToNull,
+    z.string().trim().min(1).max(60).nullable().optional().default(null)
+  ),
+  to: z.preprocess(
+    emptyStringToNull,
+    z.string().trim().min(1).max(60).nullable().optional().default(null)
+  ),
+  date: z.preprocess(
+    emptyStringToNull,
+    z
+      .string()
+      .trim()
+      .regex(DATE_REGEX, "Date must be YYYY-MM-DD")
+      .nullable()
+      .optional()
+      .default(null)
+  ),
+  maxPrice: z
+    .number()
+    .positive()
+    .finite()
+    .nullable()
+    .optional()
+    .default(null),
+});
+
 // Ye helper Zod validation error se readable message nikalta hai. Input: ZodError. Output: pehle issue ka error message string.
 export function getZodErrorMessage(error: z.ZodError): string {
   const firstIssue = error.issues[0];

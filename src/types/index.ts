@@ -126,3 +126,30 @@ export interface ApiErrorResponse {
   success: false;
   error: string;
 }
+
+// Ye type AI chat history me message sender ka role batata hai
+export type AiChatRole = "user" | "assistant";
+
+// Ye type AI chat history ke ek message item ko represent karta hai
+export interface AiChatHistoryItem {
+  role: AiChatRole;
+  text: string;
+}
+
+// Ye type Gemini intent classifier se milne wale intent category ko define karta hai
+export type AiFlightIntent = "flight_search" | "general";
+
+// Ye type Gemini intent step ke validated JSON output ko store karta hai
+export interface AiExtractedIntent {
+  intent: AiFlightIntent;
+  from: string | null;
+  to: string | null;
+  date: string | null;
+  maxPrice: number | null;
+}
+
+// Ye type POST /api/ai/chat endpoint ke response payload ko define karta hai
+export interface AiChatResponsePayload {
+  reply: string;
+  flights: Flight[];
+}
