@@ -263,6 +263,7 @@ export default function AdminUsersPage() {
               type="button"
               disabled={isSelf}
               title={isSelf ? "You cannot delete your own account" : "Delete user"}
+              aria-label={isSelf ? "You cannot delete your own account" : `Delete user ${row.name}`}
               onClick={() => setPendingAction({ type: "delete", user: row })}
               className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-rose-200 bg-white text-rose-600 transition-colors hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50"
             >

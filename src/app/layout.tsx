@@ -16,7 +16,10 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "SkyBook — Flight Ticket Booking",
+  title: {
+    default: "SkyBook — Flight Ticket Booking",
+    template: "%s — SkyBook",
+  },
   description:
     "Search flights, compare schedules and fares, and book your ticket in seconds with SkyBook.",
 };

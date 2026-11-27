@@ -250,6 +250,7 @@ export default function AdminFlightsPage() {
           <Link
             href={`/admin/flights/${row.id}`}
             title="View Date-wise Seats & Bookings"
+            aria-label={`View date-wise seats and bookings for ${row.flightNumber}`}
             className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:border-sky-300 hover:bg-sky-50 hover:text-sky-700"
           >
             <Eye className="h-4 w-4" aria-hidden="true" />
@@ -257,6 +258,7 @@ export default function AdminFlightsPage() {
           <button
             type="button"
             title="Edit Flight"
+            aria-label={`Edit flight ${row.flightNumber}`}
             onClick={() => {
               setEditingFlight(row);
               setIsFormOpen(true);
@@ -278,6 +280,7 @@ export default function AdminFlightsPage() {
           <button
             type="button"
             title="Delete Flight"
+            aria-label={`Delete flight ${row.flightNumber}`}
             onClick={() => setDeleteTarget(row)}
             className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-rose-200 bg-white text-rose-600 transition-colors hover:bg-rose-50"
           >

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -11,6 +12,12 @@ import { POPULAR_DESTINATIONS, formatPrice } from "@/lib/utils";
 import { SearchForm } from "@/components/flights/SearchForm";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
+
+export const metadata: Metadata = {
+  title: "SkyBook — Book Flight Tickets Online",
+  description:
+    "Search daily and special flights, compare transparent fares, and confirm your seat in seconds on SkyBook.",
+};
 
 // Ye HomePage server component hero banner, overlapping search form aur popular destination cards dikhata hai. Input: koi nahi. Output: Home page JSX.
 export default function HomePage() {

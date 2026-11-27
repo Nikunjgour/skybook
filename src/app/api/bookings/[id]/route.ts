@@ -2,7 +2,7 @@ import mongoose from "mongoose";
 import type { NextRequest } from "next/server";
 import { connectDB } from "@/lib/db";
 import BookingModel, { cancelBookingAndRestoreSeats } from "@/models/Booking";
-import { getCurrentUser } from "@/lib/auth";
+import { requireActiveUser } from "@/lib/auth";
 import {
   getBookedSeatsCount,
   isPopulatedFlight,
@@ -24,10 +24,8 @@ export async function GET(
   context: BookingRouteContext
 ) {
   try {
-    const authUser = await getCurrentUser();
-    if (!authUser) {
-      return errorResponse("Please sign in to view booking details.", 401);
-    }
+    const guard = await requireActiveUser("Please sign in to view booking details.");
+    if (!guard.ok) return guard.response;
 
     const { id } = await context.params;
     if (!mongoose.Types.ObjectId.isValid(id)) {
@@ -41,7 +39,7 @@ export async function GET(
       return errorResponse("Booking not found.", 404);
     }
 
-    if (!booking.userId || booking.userId.toString() !== authUser.userId) {
+    if (!booking.userId || booking.userId.toString() !== guard.user._id.toString()) {
       return errorResponse("You are not authorized to view this booking.", 403);
     }
 
@@ -98,15 +96,16 @@ export async function PATCH(
   context: BookingRouteContext
 ) {
   try {
-    const authUser = await getCurrentUser();
-    if (!authUser) {
-      return errorResponse("Please sign in to cancel your booking.", 401);
-    }
+    const guard = await requireActiveUser("Please sign in to cancel your booking.");
+    if (!guard.ok) return guard.response;
 
     const { id } = await context.params;
     await connectDB();
 
-    const result = await cancelBookingAndRestoreSeats(id, authUser.userId);
+    const result = await cancelBookingAndRestoreSeats(
+      id,
+      guard.user._id.toString()
+    );
     if (!result.ok || !result.booking) {
       return errorResponse(
         result.error ?? "Unable to cancel this booking.",

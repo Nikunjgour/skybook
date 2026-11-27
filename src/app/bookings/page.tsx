@@ -171,7 +171,7 @@ export default function MyBookingsPage() {
       <div
         role="tablist"
         aria-label="Filter bookings by status"
-        className="mt-6 inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-sm"
+        className="mt-6 flex flex-wrap gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-sm sm:inline-flex"
       >
         {(["all", "confirmed", "cancelled"] as const).map((tab) => {
           const isSelected = activeTab === tab;

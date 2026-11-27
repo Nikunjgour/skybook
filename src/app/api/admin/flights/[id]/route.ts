@@ -7,6 +7,7 @@ import BookingModel from "@/models/Booking";
 import {
   flightRunsOnDate,
   getBookedSeatsCount,
+  getNextDates,
   isPopulatedUser,
   serializeFlight,
 } from "@/lib/flight-availability";
@@ -58,7 +59,7 @@ export async function GET(
       queryDate ||
       (flight.scheduleType === "special"
         ? (flight.date ?? todayStr)
-        : todayStr);
+        : (getNextDates(flight, 1, todayStr)[0] ?? todayStr));
 
     const bookingsDocs = await BookingModel.find({
       flightId: id,

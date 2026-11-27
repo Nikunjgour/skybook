@@ -7,7 +7,7 @@ import { Card } from "@/components/ui/Card";
 import { Spinner } from "@/components/ui/Spinner";
 
 export const metadata: Metadata = {
-  title: "Login — SkyBook",
+  title: "Login",
   description: "Sign in to your SkyBook account to view bookings and tickets.",
 };
 

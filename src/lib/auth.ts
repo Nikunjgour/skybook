@@ -103,17 +103,23 @@ export async function getCurrentUser(): Promise<AuthTokenPayload | null> {
   return verifyAuthToken(token);
 }
 
+export type ActiveUserGuardResult =
+  | { ok: true; user: IUser }
+  | { ok: false; response: NextResponse };
+
 export type AdminGuardResult =
   | { ok: true; admin: IUser }
   | { ok: false; response: NextResponse };
 
-// Ye helper admin APIs me JWT verify karke database se fresh role aur block status check karta hai. Input: koi nahi. Output: AdminGuardResult (admin IUser ya 401/403 NextResponse).
-export async function requireAdmin(): Promise<AdminGuardResult> {
+// Ye helper JWT verify karke database se fresh active user check karta hai; blocked ya deleted user ho to 401/403 deta hai. Input: optional 401 message. Output: ActiveUserGuardResult.
+export async function requireActiveUser(
+  unauthenticatedMessage = "Authentication is required."
+): Promise<ActiveUserGuardResult> {
   const authPayload = await getCurrentUser();
   if (!authPayload) {
     return {
       ok: false,
-      response: errorResponse("Authentication is required.", 401),
+      response: errorResponse(unauthenticatedMessage, 401),
     };
   }
 
@@ -128,13 +134,22 @@ export async function requireAdmin(): Promise<AdminGuardResult> {
   }
 
   if (dbUser.isBlocked) {
-    return {
-      ok: false,
-      response: errorResponse("Your account has been blocked.", 403),
-    };
+    const blockedResponse = errorResponse("Your account has been blocked.", 403);
+    clearAuthCookie(blockedResponse);
+    return { ok: false, response: blockedResponse };
   }
 
-  if (dbUser.role !== "admin") {
+  return { ok: true, user: dbUser };
+}
+
+// Ye helper admin APIs me active user verify karke admin role check karta hai. Input: koi nahi. Output: AdminGuardResult (admin IUser ya 401/403 NextResponse).
+export async function requireAdmin(): Promise<AdminGuardResult> {
+  const activeGuard = await requireActiveUser();
+  if (!activeGuard.ok) {
+    return activeGuard;
+  }
+
+  if (activeGuard.user.role !== "admin") {
     return {
       ok: false,
       response: errorResponse(
@@ -144,5 +159,5 @@ export async function requireAdmin(): Promise<AdminGuardResult> {
     };
   }
 
-  return { ok: true, admin: dbUser };
+  return { ok: true, admin: activeGuard.user };
 }
