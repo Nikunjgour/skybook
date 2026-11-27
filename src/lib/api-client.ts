@@ -2,6 +2,8 @@ import type {
   AdminFlight,
   AdminStats,
   AdminUser,
+  AiChatHistoryItem,
+  AiChatResponsePayload,
   ApiErrorResponse,
   ApiSuccessResponse,
   Booking,
@@ -427,4 +429,18 @@ export function deleteAdminUserApi(id: string): Promise<{ message: string }> {
       method: "DELETE",
     }
   );
+}
+
+// --- AI Travel Assistant API ---
+
+// Ye function AI chat assistant se jawab aur flight cards pane ke liye POST /api/ai/chat call karta hai. Input: message string aur history items. Output: AiChatResponsePayload.
+export function sendAiChatApi(payload: {
+  message: string;
+  history: AiChatHistoryItem[];
+}): Promise<AiChatResponsePayload> {
+  return apiFetch<AiChatResponsePayload>("/api/ai/chat", {
+    method: "POST",
+    body: JSON.stringify(payload),
+    redirectOnUnauthorized: false,
+  });
 }
