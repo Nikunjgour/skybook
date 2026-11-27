@@ -57,6 +57,13 @@ Current phase: **Phase 4 (Admin Panel) completed — All phases completed**.
 - `POST /api/auth/signup`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`
 - `GET /api/flights?from=&to=&date=`, `GET /api/flights/[id]`
 - `POST /api/bookings`, `GET /api/bookings`, `PATCH /api/bookings/[id]` (cancel)
+- `POST /api/ai/chat` (public Home page AI Travel Assistant, IP rate-limited)
+
+## AI Travel Assistant
+
+- Mounted only on `/` via `src/components/ai/*` (`AiChatWidget`, `ChatMessage`, `ChatFlightCard`).
+- Server-only `@google/genai` integration in `src/lib/ai/*` (`gemini.ts`, `prompts.ts`, `flight-lookup.ts`, `rate-limit.ts`) and `src/app/api/ai/chat/route.ts`.
+- Uses a 2-step flow: (1) Gemini JSON intent extraction validated with Zod, (2) grounded MongoDB flight/alternative lookup via `src/lib/flight-availability.ts` (never fabricating flights/prices/seats) or English travel/SkyBook FAQ reply. Does not store chat history in MongoDB or create bookings.
 
 ## Folder Structure
 
@@ -91,6 +98,8 @@ scripts/
 ```
 MONGODB_URI=
 JWT_SECRET=
+GEMINI_API_KEY=
+GEMINI_MODEL=
 ```
 
 ## Commands

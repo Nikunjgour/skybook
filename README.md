@@ -12,6 +12,7 @@
 - **Daily & Special Flight Schedules:** Supports both recurring **Daily / Regular** flights (with weekday operating schedules) and **Special (One-time)** flights on specific dates.
 - **Date-wise Seat Availability & Booking:** Live seat availability calculated dynamically per `(flightId, travelDate)`, transaction + mutex concurrency protection against overbooking, server-side `totalPrice` snapshot, and unique `SKY` + 6-character booking codes.
 - **My Bookings & Printable E-Ticket:** Filter bookings by `All`, `Confirmed`, and `Cancelled`, view boarding-pass style E-Tickets (`/bookings/[id]`), and cancel bookings with automatic date-wise seat restoration.
+- **AI Travel Assistant (Home Page):** Floating chat widget on `/` powered by `@google/genai` (2-step intent parsing + live database flight lookup/alternatives, SkyBook help FAQ, general travel guidance, IP rate limiting, and zero AI-driven booking/payment).
 
 ### Admin Features (`/admin`)
 - **Dashboard Overview:** Live metrics for total users, total flights, confirmed/cancelled bookings, total confirmed booking value, UTC daily bookings count, and recent activity.
@@ -29,6 +30,7 @@
 - **Styling:** Tailwind CSS v4 + Lucide React icons
 - **Database & ODM:** MongoDB + Mongoose
 - **Auth & Security:** `jose` JWT (`httpOnly` cookies), `bcryptjs`, Zod input validation
+- **AI Assistant:** `@google/genai` (Google Gemini API, server-only)
 
 ---
 
@@ -65,11 +67,13 @@ src/
       users/                  # User role, block & delete management
     api/
       auth/                   # signup, login, logout, me
+      ai/chat/route.ts        # public AI Travel Assistant endpoint (rate-limited)
       flights/                # search & flight detail with date-wise seats
       bookings/               # user bookings list, create & cancel
       admin/                  # stats, flights, bookings & users admin APIs
   components/
     admin/                    # AdminSidebar, ConfirmDialog, DataTable, FlightForm, SeatMap, StatCard
+    ai/                       # AiChatWidget, ChatFlightCard, ChatMessage
     auth/                     # LoginForm, SignupForm
     bookings/                 # BookingCard, BookingForm, TicketView
     flights/                  # FlightCard, FlightDetails, FlightFilters, SearchForm
@@ -78,6 +82,11 @@ src/
   context/
     AuthContext.tsx           # Global auth state & unauthorized handler
   lib/
+    ai/
+      flight-lookup.ts        # Grounded DB flight & alternative route lookup for AI
+      gemini.ts               # Server-only @google/genai wrapper, timeout & model resolver
+      prompts.ts              # Intent, grounded flight, general travel & FAQ prompts
+      rate-limit.ts           # In-memory per-IP rate limiter (10 requests/minute)
     api-client.ts             # Typed fetch wrapper for client components
     api-response.ts           # Consistent JSON success/error response helpers
     auth.ts                   # JWT helpers, cookies, requireActiveUser & requireAdmin
@@ -108,6 +117,20 @@ Copy `.env.example` to `.env` for local development. Never commit `.env` or real
 | `JWT_SECRET` | Yes | Strong random secret string (at least 32 characters) used to sign JWT session cookies |
 | `ADMIN_EMAIL` | Seed only | Email address for the initial Admin user created by `npm run seed` |
 | `ADMIN_PASSWORD` | Seed only | Password for the initial Admin user created by `npm run seed` |
+| `GEMINI_API_KEY` | Optional | Server-only Google AI Studio API key for the Home page AI Travel Assistant |
+| `GEMINI_MODEL` | Optional | Gemini model ID override (default `gemini-3.8-flash`, e.g., `gemini-3.5-flash-lite`) |
+
+### Setting up `GEMINI_API_KEY` (AI Travel Assistant)
+
+1. Open [Google AI Studio](https://aistudio.google.com/apikey), sign in with your Google account, and click **Create API key**.
+2. Copy the generated key into your local `.env` file as `GEMINI_API_KEY=...` (optionally set `GEMINI_MODEL=gemini-3.5-flash-lite`).
+3. If `GEMINI_API_KEY` is omitted, the rest of SkyBook works normally and the assistant shows a friendly unavailable message.
+
+### How the AI Travel Assistant Works
+
+- Rendered strictly on the Home page (`/`) via `AiChatWidget` and backed by `POST /api/ai/chat` (public, stateless, 10 requests/minute per IP, 15s Gemini timeout).
+- **Step 1 (Intent Extraction):** Gemini parses the user's message into a Zod-validated JSON filter (`intent`, `from`, `to`, `date`, `maxPrice`).
+- **Step 2 (Grounded Response):** For flight queries, SkyBook queries MongoDB via the same availability logic used by flight search (up to 5 bookable flights or nearby DB alternatives) and Gemini summarizes only those database records without inventing routes, prices, or seats. Matching cards link directly to `/flights/[id]?date=...`. For general questions or SkyBook help, Gemini answers in English or politely declines off-topic prompts.
 
 ---
 
@@ -170,6 +193,8 @@ Copy `.env.example` to `.env` for local development. Never commit `.env` or real
      - `MONGODB_URI` (your MongoDB Atlas connection string)
      - `JWT_SECRET` (a strong 32+ character production secret)
      - `ADMIN_EMAIL` & `ADMIN_PASSWORD` (optional after seeding, required if you run seed from an environment using Vercel env vars)
+     - `GEMINI_API_KEY` (required to enable the AI Travel Assistant in production)
+     - `GEMINI_MODEL` (optional Gemini model override)
 
 4. **Allow Serverless Access in MongoDB Atlas:**
    - In MongoDB Atlas, go to **Security → Network Access → Add IP Address**.
