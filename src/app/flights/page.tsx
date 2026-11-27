@@ -121,7 +121,7 @@ function FlightsPageContent() {
           setError(
             err instanceof ApiError
               ? err.message
-              : "Flights load karne me network error aaya."
+              : "Network error while loading flights."
           );
         }
       })
@@ -251,7 +251,7 @@ function FlightsPageContent() {
                 <AlertCircle className="h-6 w-6" aria-hidden="true" />
               </div>
               <h2 className="text-lg font-bold text-slate-900">
-                Flights load nahi ho sakin
+                Unable to load flights
               </h2>
               <p className="mt-1 text-sm text-slate-500">{error}</p>
               <div className="mt-5">
@@ -264,8 +264,8 @@ function FlightsPageContent() {
           ) : filteredFlights.length === 0 ? (
             <EmptyState
               icon={<Plane className="h-7 w-7" aria-hidden="true" />}
-              title="Koi flight nahi mili"
-              description="Apne route, date ya filters ko thoda adjust karke dekhein taaki available flights dikh sakein."
+              title="No flights found"
+              description="Try adjusting your route, travel date, or filters to see available flights."
               action={
                 <Link
                   href="/flights"

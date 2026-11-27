@@ -81,7 +81,7 @@ export async function apiFetch<T>(
     const errorMessage =
       parsedBody && !parsedBody.success
         ? parsedBody.error
-        : "Server se connect karne me dikkat aayi.";
+        : "Unable to connect to the server. Please try again.";
     throw new ApiError(errorMessage, response.status);
   }
 

@@ -74,7 +74,7 @@ export default function AdminUsersPage() {
           setError(
             err instanceof ApiError
               ? err.message
-              : "Users load karne me error aaya."
+              : "Failed to load users list."
           );
         }
       })
@@ -109,7 +109,7 @@ export default function AdminUsersPage() {
           role: pendingAction.nextRole,
         });
         setActionMessage(
-          `${pendingAction.user.name} ka role "${pendingAction.nextRole}" set ho gaya hai.`
+          `${pendingAction.user.name}'s role has been updated to "${pendingAction.nextRole}".`
         );
       } else if (pendingAction.type === "block") {
         await updateAdminUserApi(pendingAction.user.id, {
@@ -117,8 +117,8 @@ export default function AdminUsersPage() {
         });
         setActionMessage(
           pendingAction.nextBlocked
-            ? `${pendingAction.user.name} ko block kar diya gaya hai.`
-            : `${pendingAction.user.name} ko unblock kar diya gaya hai.`
+            ? `${pendingAction.user.name} has been blocked.`
+            : `${pendingAction.user.name} has been unblocked.`
         );
       } else if (pendingAction.type === "delete") {
         const res = await deleteAdminUserApi(pendingAction.user.id);
@@ -130,7 +130,7 @@ export default function AdminUsersPage() {
       if (err instanceof ApiError) {
         setActionError(err.message);
       } else {
-        setActionError("User update karte waqt error aaya.");
+        setActionError("An error occurred while updating the user.");
       }
       setPendingAction(null);
     } finally {
@@ -211,7 +211,7 @@ export default function AdminUsersPage() {
               disabled={isSelf && row.role === "admin"}
               title={
                 isSelf
-                  ? "Khud ka role change nahi kar sakte"
+                  ? "You cannot change your own role"
                   : `Change role to ${nextRole}`
               }
               onClick={() =>
@@ -228,7 +228,7 @@ export default function AdminUsersPage() {
               disabled={isSelf}
               title={
                 isSelf
-                  ? "Khud ko block nahi kar sakte"
+                  ? "You cannot block your own account"
                   : row.isBlocked
                     ? "Unblock user"
                     : "Block user"
@@ -262,7 +262,7 @@ export default function AdminUsersPage() {
             <button
               type="button"
               disabled={isSelf}
-              title={isSelf ? "Khud ko delete nahi kar sakte" : "Delete user"}
+              title={isSelf ? "You cannot delete your own account" : "Delete user"}
               onClick={() => setPendingAction({ type: "delete", user: row })}
               className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-rose-200 bg-white text-rose-600 transition-colors hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50"
             >
@@ -281,7 +281,7 @@ export default function AdminUsersPage() {
 
   if (pendingAction?.type === "role") {
     dialogTitle = `Change role to ${pendingAction.nextRole}?`;
-    dialogDescription = `${pendingAction.user.name} (${pendingAction.user.email}) ka role "${pendingAction.user.role}" se "${pendingAction.nextRole}" me badal diya jayega.`;
+    dialogDescription = `${pendingAction.user.name} (${pendingAction.user.email})'s role will be changed from "${pendingAction.user.role}" to "${pendingAction.nextRole}".`;
     dialogConfirmLabel = `Set as ${pendingAction.nextRole}`;
     dialogVariant = pendingAction.nextRole === "user" ? "danger" : "primary";
   } else if (pendingAction?.type === "block") {
@@ -289,13 +289,13 @@ export default function AdminUsersPage() {
       ? "Block this user?"
       : "Unblock this user?";
     dialogDescription = pendingAction.nextBlocked
-      ? `${pendingAction.user.name} login nahi kar payega jab tak unblock na kiya jaye.`
-      : `${pendingAction.user.name} wapas SkyBook me login kar sakega.`;
+      ? `${pendingAction.user.name} will not be able to sign in until unblocked.`
+      : `${pendingAction.user.name} will regain access to sign in to SkyBook.`;
     dialogConfirmLabel = pendingAction.nextBlocked ? "Block User" : "Unblock User";
     dialogVariant = pendingAction.nextBlocked ? "danger" : "primary";
   } else if (pendingAction?.type === "delete") {
     dialogTitle = "Delete this user?";
-    dialogDescription = `${pendingAction.user.name} delete ho jayega aur uski saari confirmed bookings cancel karke seats flights me wapas add kar di jayengi.`;
+    dialogDescription = `${pendingAction.user.name} will be deleted and all of their confirmed bookings will be cancelled, releasing their seats.`;
     dialogConfirmLabel = "Yes, Delete User";
     dialogVariant = "danger";
   }
@@ -397,8 +397,8 @@ export default function AdminUsersPage() {
         error={error}
         onRetry={triggerReload}
         emptyIcon={<Users className="h-7 w-7" aria-hidden="true" />}
-        emptyTitle="Koi user nahi mila"
-        emptyDescription="Search ya role/status filters adjust karke dubara check karein."
+        emptyTitle="No users found"
+        emptyDescription="Try adjusting your search term or role/status filters."
         pagination={pagination}
         onPageChange={(nextPage) => {
           setIsLoading(true);

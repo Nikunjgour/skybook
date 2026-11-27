@@ -13,6 +13,7 @@ import {
   WEEKDAY_LABELS,
   cn,
   getTodayDateString,
+  timeToMinutes,
 } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -28,12 +29,6 @@ const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
 const WEEKDAYS = [1, 2, 3, 4, 5];
 const WEEKENDS = [0, 6];
 const EMPTY_SUBSCRIBE = () => () => {};
-
-// Ye helper HH:MM string ko minutes me convert karta hai client validation ke liye. Input: HH:MM string. Output: minutes number.
-function toMinutes(timeStr: string): number {
-  const [h, m] = timeStr.split(":").map(Number);
-  return h * 60 + m;
-}
 
 // Ye FlightForm modal component admin ko Daily (operating days ke saath) ya Special (specific date ke saath) flight add aur edit karne deta hai. Input: initialFlight, onClose, onSaved. Output: modal form JSX.
 export function FlightForm({
@@ -107,48 +102,48 @@ export function FlightForm({
     const numSeats = Number(seatsTotal);
 
     if (airline.trim().length < 2 || flightNumber.trim().length < 3) {
-      setError("Valid airline naam aur flight number enter karein.");
+      setError("Please enter a valid airline name and flight number.");
       return;
     }
 
     if (trimmedFrom.length < 2 || trimmedTo.length < 2) {
-      setError("Origin aur destination cities zaruri hain.");
+      setError("Origin and destination cities are required.");
       return;
     }
 
     if (trimmedFrom.toLowerCase() === trimmedTo.toLowerCase()) {
-      setError("From aur To city ek hi nahi ho sakte.");
+      setError("Origin and destination cities cannot be the same.");
       return;
     }
 
     if (scheduleType === "daily" && operatingDays.length === 0) {
-      setError("Daily flight ke liye kam se kam ek operating day chunein.");
+      setError("Please select at least one operating day for a daily flight.");
       return;
     }
 
     if (scheduleType === "special") {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-        setError("Special flight ke liye valid date select karein.");
+        setError("Please select a valid date for a special flight.");
         return;
       }
       if (!isEditMode && todayDate && date < todayDate) {
-        setError("Special flight ki date aaj ya aane wale din ki honi chahiye.");
+        setError("Special flight date must be today or in the future.");
         return;
       }
     }
 
-    if (toMinutes(arrivalTime) <= toMinutes(departureTime)) {
-      setError("Arrival time, departure time ke baad ka hona chahiye.");
+    if (timeToMinutes(arrivalTime) <= timeToMinutes(departureTime)) {
+      setError("Arrival time must be after departure time.");
       return;
     }
 
     if (!Number.isFinite(numPrice) || numPrice <= 0) {
-      setError("Price 0 se zyada hona chahiye.");
+      setError("Price must be greater than 0.");
       return;
     }
 
     if (!Number.isInteger(numSeats) || numSeats <= 0) {
-      setError("Total seats 0 se zyada whole number honi chahiye.");
+      setError("Total seats must be a whole number greater than 0.");
       return;
     }
 
@@ -186,7 +181,7 @@ export function FlightForm({
       if (err instanceof ApiError) {
         setError(err.message);
       } else {
-        setError("Flight save karte waqt network error aaya.");
+        setError("Network error while saving flight.");
       }
     } finally {
       setIsSubmitting(false);
@@ -211,8 +206,8 @@ export function FlightForm({
             </h2>
             <p className="text-xs text-slate-500">
               {isEditMode
-                ? "Schedule type, timings, fare ya total seats update karein"
-                : "Schedule type (Daily / Special), route aur fare enter karein"}
+                ? "Update schedule type, timings, fare, or total seats"
+                : "Enter schedule type (Daily / Special), route, and fare"}
             </p>
           </div>
           <button

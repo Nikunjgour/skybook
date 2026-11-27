@@ -57,12 +57,12 @@ export function BookingForm({
     setApiError(null);
 
     if (!canOperateOnDate) {
-      setApiError("Ye flight chuni hui travel date par operate nahi karti.");
+      setApiError("This flight does not operate on the selected travel date.");
       return;
     }
 
     if (isSoldOut) {
-      setApiError("Is travel date par saari seats book ho chuki hain.");
+      setApiError("All seats for this travel date are sold out.");
       return;
     }
 
@@ -78,12 +78,12 @@ export function BookingForm({
 
     const trimmedName = passengerName.trim();
     if (trimmedName.length < 2) {
-      setError("Passenger ka poora naam (kam se kam 2 characters) likhein.");
+      setError("Please enter the passenger's full name (at least 2 characters).");
       return;
     }
 
     if (effectiveSeats > flight.seatsAvailable) {
-      setError(`Sirf ${flight.seatsAvailable} seats hi available hain.`);
+      setError(`Only ${flight.seatsAvailable} ${flight.seatsAvailable === 1 ? "seat is" : "seats are"} available.`);
       return;
     }
 
@@ -97,14 +97,14 @@ export function BookingForm({
         seats: effectiveSeats,
       });
 
-      setSuccessMessage("Booking confirm ho gayi! E-ticket par ja rahe hain...");
+      setSuccessMessage("Booking confirmed! Redirecting to your e-ticket...");
       router.push(`/bookings/${data.booking.id}?confirmed=1`);
       router.refresh();
     } catch (err) {
       if (err instanceof ApiError) {
         setApiError(err.message);
       } else {
-        setApiError("Booking confirm karte waqt network error aaya.");
+        setApiError("Network error while confirming booking. Please try again.");
       }
     } finally {
       setIsSubmitting(false);
@@ -208,14 +208,14 @@ export function BookingForm({
 
         {!runsOnSelectedDate && (
           <p className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-medium text-rose-700">
-            Ye flight chuni hui date par nahi chalti. Please upar se operating date chunein.
+            This flight does not operate on the selected date. Please pick an operating date above.
           </p>
         )}
 
         {!authLoading && !user && canOperateOnDate && !isSoldOut && (
           <p className="flex items-center gap-1.5 rounded-xl bg-sky-50 px-3.5 py-2 text-xs font-medium text-sky-800">
             <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            Booking confirm karne par aapko pehle login page par bheja jayega.
+            You will be redirected to sign in before confirming your booking.
           </p>
         )}
 

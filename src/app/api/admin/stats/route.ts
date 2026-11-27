@@ -108,6 +108,6 @@ export async function GET() {
       200
     );
   } catch (error) {
-    return handleServerError(error, "Admin stats fetch karne me error aaya.");
+    return handleServerError(error, "Failed to fetch dashboard statistics.");
   }
 }

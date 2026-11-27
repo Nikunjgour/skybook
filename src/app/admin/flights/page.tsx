@@ -78,7 +78,7 @@ export default function AdminFlightsPage() {
           setError(
             err instanceof ApiError
               ? err.message
-              : "Flights load karne me error aaya."
+              : "Failed to load flights."
           );
         }
       })
@@ -107,8 +107,8 @@ export default function AdminFlightsPage() {
     setActionError(null);
     setActionMessage(
       mode === "create"
-        ? `Flight ${savedFlight.flightNumber} add ho gayi hai.`
-        : `Flight ${savedFlight.flightNumber} update ho gayi hai.`
+        ? `Flight ${savedFlight.flightNumber} has been added.`
+        : `Flight ${savedFlight.flightNumber} has been updated.`
     );
     triggerReload();
   }
@@ -129,7 +129,7 @@ export default function AdminFlightsPage() {
       if (err instanceof ApiError) {
         setActionError(err.message);
       } else {
-        setActionError("Flight delete karne me error aaya.");
+        setActionError("An error occurred while deleting the flight.");
       }
       setDeleteTarget(null);
     } finally {
@@ -147,7 +147,7 @@ export default function AdminFlightsPage() {
     try {
       await updateAdminFlightApi(cancelTarget.id, { status: "cancelled" });
       setActionMessage(
-        `Flight ${cancelTarget.flightNumber} ko cancelled mark kar diya gaya hai.`
+        `Flight ${cancelTarget.flightNumber} has been marked as cancelled.`
       );
       setCancelTarget(null);
       triggerReload();
@@ -155,7 +155,7 @@ export default function AdminFlightsPage() {
       if (err instanceof ApiError) {
         setActionError(err.message);
       } else {
-        setActionError("Flight cancel mark karne me error aaya.");
+        setActionError("An error occurred while cancelling the flight.");
       }
       setCancelTarget(null);
     } finally {
@@ -397,8 +397,8 @@ export default function AdminFlightsPage() {
         error={error}
         onRetry={triggerReload}
         emptyIcon={<Plane className="h-7 w-7" aria-hidden="true" />}
-        emptyTitle="Koi flight nahi mili"
-        emptyDescription="Nayi flight add karein ya search filters clear karke dekhein."
+        emptyTitle="No flights found"
+        emptyDescription="Add a new flight or clear your search filters."
         pagination={pagination}
         onPageChange={(nextPage) => {
           setIsLoading(true);
@@ -422,7 +422,7 @@ export default function AdminFlightsPage() {
         title="Delete this flight?"
         description={
           deleteTarget
-            ? `Flight ${deleteTarget.flightNumber} (${deleteTarget.from} → ${deleteTarget.to}) permanently delete ho jayegi. Agar is par confirmed bookings hain to pehle unhe cancel karna hoga.`
+            ? `Flight ${deleteTarget.flightNumber} (${deleteTarget.from} → ${deleteTarget.to}) will be permanently deleted. If it has confirmed bookings, please cancel them first.`
             : ""
         }
         confirmLabel="Yes, Delete Flight"
@@ -437,7 +437,7 @@ export default function AdminFlightsPage() {
         title="Mark flight as cancelled?"
         description={
           cancelTarget
-            ? `Flight ${cancelTarget.flightNumber} ko cancelled mark karne par ye user search me nahi dikhegi aur nayi booking nahi ho sakegi.`
+            ? `Marking flight ${cancelTarget.flightNumber} as cancelled will hide it from customer search results and prevent new bookings.`
             : ""
         }
         confirmLabel="Mark Cancelled"

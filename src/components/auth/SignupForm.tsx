@@ -53,22 +53,22 @@ export function SignupForm() {
     const nextErrors: SignupErrors = {};
 
     if (name.trim().length < 2) {
-      nextErrors.name = "Full name kam se kam 2 characters ka hona chahiye.";
+      nextErrors.name = "Full name must be at least 2 characters.";
     }
 
     const trimmedEmail = email.trim();
     if (!trimmedEmail) {
-      nextErrors.email = "Email address zaruri hai.";
+      nextErrors.email = "Email address is required.";
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-      nextErrors.email = "Sahi email address enter karein.";
+      nextErrors.email = "Please enter a valid email address.";
     }
 
     if (password.length < 6) {
-      nextErrors.password = "Password kam se kam 6 characters ka hona chahiye.";
+      nextErrors.password = "Password must be at least 6 characters.";
     }
 
     if (confirmPassword !== password) {
-      nextErrors.confirmPassword = "Passwords match nahi kar rahe.";
+      nextErrors.confirmPassword = "Passwords do not match.";
     }
 
     return nextErrors;
@@ -101,7 +101,7 @@ export function SignupForm() {
       if (error instanceof ApiError) {
         setApiError(error.message);
       } else {
-        setApiError("Account create karte waqt network error aaya.");
+        setApiError("Network error while creating your account. Please try again.");
       }
     } finally {
       setIsSubmitting(false);

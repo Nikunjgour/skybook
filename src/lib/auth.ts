@@ -16,7 +16,7 @@ const SEVEN_DAYS_IN_SECONDS = 60 * 60 * 24 * 7;
 function getJwtSecretKey(): Uint8Array {
   const secret = process.env.JWT_SECRET;
   if (!secret || secret.length < 16) {
-    throw new Error("JWT_SECRET environment variable missing ya bahut chhota hai.");
+    throw new Error("JWT_SECRET environment variable is missing or too short (minimum 16 characters).");
   }
   return new TextEncoder().encode(secret);
 }
@@ -113,7 +113,7 @@ export async function requireAdmin(): Promise<AdminGuardResult> {
   if (!authPayload) {
     return {
       ok: false,
-      response: errorResponse("Authentication zaruri hai.", 401),
+      response: errorResponse("Authentication is required.", 401),
     };
   }
 
@@ -123,14 +123,14 @@ export async function requireAdmin(): Promise<AdminGuardResult> {
   if (!dbUser) {
     return {
       ok: false,
-      response: errorResponse("User session valid nahi hai.", 401),
+      response: errorResponse("Your session is invalid or expired.", 401),
     };
   }
 
   if (dbUser.isBlocked) {
     return {
       ok: false,
-      response: errorResponse("Aapka account block kar diya gaya hai.", 403),
+      response: errorResponse("Your account has been blocked.", 403),
     };
   }
 
@@ -138,7 +138,7 @@ export async function requireAdmin(): Promise<AdminGuardResult> {
     return {
       ok: false,
       response: errorResponse(
-        "Access denied: Sirf admin hi is action ko perform kar sakta hai.",
+        "Access denied: Only administrators can perform this action.",
         403
       ),
     };

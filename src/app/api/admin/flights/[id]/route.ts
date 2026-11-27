@@ -43,14 +43,14 @@ export async function GET(
 
     const queryDate = (request.nextUrl.searchParams.get("date") ?? "").trim();
     if (queryDate && !/^\d{4}-\d{2}-\d{2}$/.test(queryDate)) {
-      return errorResponse("Date YYYY-MM-DD format me honi chahiye.", 400);
+      return errorResponse("Date must be in YYYY-MM-DD format.", 400);
     }
 
     await connectDB();
 
     const flight = await FlightModel.findById(id);
     if (!flight) {
-      return errorResponse("Flight nahi mili.", 404);
+      return errorResponse("Flight not found.", 404);
     }
 
     const todayStr = getTodayDateString();
@@ -124,7 +124,7 @@ export async function GET(
   } catch (error) {
     return handleServerError(
       error,
-      "Flight seats aur bookings fetch karne me error aaya."
+      "Failed to fetch flight seats and bookings."
     );
   }
 }
@@ -159,21 +159,21 @@ export async function PATCH(
 
     const existingFlight = await FlightModel.findById(id);
     if (!existingFlight) {
-      return errorResponse("Flight nahi mili.", 404);
+      return errorResponse("Flight not found.", 404);
     }
 
     const updates = parsed.data;
     const nextFrom = updates.from ?? existingFlight.from;
     const nextTo = updates.to ?? existingFlight.to;
     if (nextFrom.toLowerCase() === nextTo.toLowerCase()) {
-      return errorResponse("Origin aur destination ek hi city nahi ho sakte.", 400);
+      return errorResponse("Origin and destination cities cannot be the same.", 400);
     }
 
     const nextDeparture = updates.departureTime ?? existingFlight.departureTime;
     const nextArrival = updates.arrivalTime ?? existingFlight.arrivalTime;
     if (timeToMinutes(nextArrival) <= timeToMinutes(nextDeparture)) {
       return errorResponse(
-        "Arrival time, departure time ke baad ka hona chahiye.",
+        "Arrival time must be after departure time.",
         400
       );
     }
@@ -199,14 +199,14 @@ export async function PATCH(
 
     if (nextScheduleType === "daily" && nextOperatingDays.length === 0) {
       return errorResponse(
-        "Daily flight ke liye kam se kam ek operating day chunein.",
+        "Select at least one operating day for a daily flight.",
         400
       );
     }
 
     if (nextScheduleType === "special" && !nextDate) {
       return errorResponse(
-        "Special flight ke liye specific date select karna zaruri hai.",
+        "A specific date is required for a special flight.",
         400
       );
     }
@@ -229,7 +229,7 @@ export async function PATCH(
 
       if (!matchesNewSchedule) {
         return errorResponse(
-          `Is flight par ${bDate} ki confirmed booking (${booking.bookingCode}) hai jo naye schedule se match nahi karti. Pehle unhe cancel karein.`,
+          `Confirmed booking ${booking.bookingCode} on ${bDate} conflicts with the new schedule. Please cancel conflicting bookings first.`,
           400
         );
       }
@@ -262,7 +262,7 @@ export async function PATCH(
 
     if (nextSeatsTotal < maxBookedOnAnyDate) {
       return errorResponse(
-        `Total seats (${nextSeatsTotal}) kisi date par already booked seats (${maxBookedOnAnyDate}) se kam nahi ho sakti.`,
+        `Total seats (${nextSeatsTotal}) cannot be less than already booked seats (${maxBookedOnAnyDate}) on an existing date.`,
         400
       );
     }
@@ -308,7 +308,7 @@ export async function PATCH(
       200
     );
   } catch (error) {
-    return handleServerError(error, "Flight update karne me error aaya.");
+    return handleServerError(error, "Failed to update flight.");
   }
 }
 
@@ -330,7 +330,7 @@ export async function DELETE(
 
     const flight = await FlightModel.findById(id);
     if (!flight) {
-      return errorResponse("Flight nahi mili.", 404);
+      return errorResponse("Flight not found.", 404);
     }
 
     const confirmedCount = await BookingModel.countDocuments({
@@ -340,7 +340,7 @@ export async function DELETE(
 
     if (confirmedCount > 0) {
       return errorResponse(
-        `Is flight par ${confirmedCount} confirmed booking(s) hain. Delete karne se pehle unhe cancel karein ya flight ko cancelled mark karein.`,
+        `This flight has ${confirmedCount} confirmed booking(s). Please cancel them first or mark the flight as cancelled.`,
         409
       );
     }
@@ -348,10 +348,10 @@ export async function DELETE(
     await FlightModel.findByIdAndDelete(id);
 
     return successResponse(
-      { message: "Flight successfully delete ho gayi." },
+      { message: "Flight deleted successfully." },
       200
     );
   } catch (error) {
-    return handleServerError(error, "Flight delete karne me error aaya.");
+    return handleServerError(error, "Failed to delete flight.");
   }
 }

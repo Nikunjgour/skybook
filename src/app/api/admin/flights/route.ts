@@ -141,7 +141,7 @@ export async function GET(request: NextRequest) {
       200
     );
   } catch (error) {
-    return handleServerError(error, "Admin flights fetch karne me error aaya.");
+    return handleServerError(error, "Failed to load admin flights.");
   }
 }
 
@@ -227,6 +227,6 @@ export async function POST(request: NextRequest) {
       201
     );
   } catch (error) {
-    return handleServerError(error, "Flight add karne me error aaya.");
+    return handleServerError(error, "Failed to create flight.");
   }
 }

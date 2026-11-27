@@ -276,24 +276,24 @@ export async function createDateBookingSafely(input: {
     return {
       ok: false,
       status: 400,
-      error: "Past date ke liye booking nahi ho sakti.",
+      error: "Bookings cannot be made for past dates.",
     };
   }
 
   const flight = await FlightModel.findById(flightId);
   if (!flight) {
-    return { ok: false, status: 404, error: "Flight nahi mili." };
+    return { ok: false, status: 404, error: "Flight not found." };
   }
 
   if (flight.status === "cancelled") {
-    return { ok: false, status: 400, error: "Ye flight cancel ho chuki hai." };
+    return { ok: false, status: 400, error: "This flight has been cancelled." };
   }
 
   if (!flightRunsOnDate(flight, travelDate)) {
     return {
       ok: false,
       status: 400,
-      error: "Ye flight selected travel date par operate nahi karti.",
+      error: "This flight does not operate on the selected travel date.",
     };
   }
 
@@ -346,8 +346,8 @@ export async function createDateBookingSafely(input: {
             status: 400,
             error:
               left === 0
-                ? "Is date ke liye saari seats sold out ho chuki hain."
-                : `Is date par sirf ${left} seats available hain.`,
+                ? "All seats for this travel date are sold out."
+                : `Only ${left} ${left === 1 ? "seat is" : "seats are"} available for this date.`,
           };
         }
 
@@ -368,8 +368,8 @@ export async function createDateBookingSafely(input: {
             status: 400,
             error:
               availableBefore === 0
-                ? "Is date ke liye saari seats sold out ho chuki hain."
-                : `Is date par sirf ${availableBefore} seats available hain.`,
+                ? "All seats for this travel date are sold out."
+                : `Only ${availableBefore} ${availableBefore === 1 ? "seat is" : "seats are"} available for this date.`,
           };
         }
 
@@ -390,7 +390,7 @@ export async function createDateBookingSafely(input: {
           return {
             ok: false,
             status: 400,
-            error: "Concurrent booking ki wajah se itni seats available nahi rahi.",
+            error: "Not enough seats remain due to a concurrent booking. Please try again.",
           };
         }
 
@@ -399,7 +399,7 @@ export async function createDateBookingSafely(input: {
       }
 
       if (!created) {
-        return { ok: false, status: 500, error: "Booking create nahi ho saki." };
+        return { ok: false, status: 500, error: "Unable to create booking. Please try again." };
       }
 
       return {

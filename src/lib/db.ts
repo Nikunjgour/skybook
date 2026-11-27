@@ -30,7 +30,7 @@ async function resolveSrvToStandardUri(srvUri: string): Promise<string> {
 
   const srvRecords = await resolver.resolveSrv(`_mongodb._tcp.${parsed.hostname}`);
   if (srvRecords.length === 0) {
-    throw new Error("MongoDB SRV records nahi mile.");
+    throw new Error("No MongoDB SRV records found.");
   }
 
   const txtRecords = await resolver

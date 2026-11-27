@@ -31,18 +31,18 @@ export async function POST(request: Request) {
     // Password verify karne ke liye explicitly +passwordHash select karte hain
     const user = await UserModel.findOne({ email }).select("+passwordHash");
     if (!user) {
-      return errorResponse("Email ya password galat hai.", 401);
+      return errorResponse("Invalid email or password.", 401);
     }
 
     const isPasswordValid = await bcrypt.compare(password, user.passwordHash);
     if (!isPasswordValid) {
-      return errorResponse("Email ya password galat hai.", 401);
+      return errorResponse("Invalid email or password.", 401);
     }
 
     // Blocked user ko login karne se rokte hain
     if (user.isBlocked) {
       return errorResponse(
-        "Aapka account admin dwara block kar diya gaya hai. Support se contact karein.",
+        "Your account has been blocked by an administrator. Please contact support.",
         403
       );
     }
@@ -67,6 +67,6 @@ export async function POST(request: Request) {
     setAuthCookie(response, token);
     return response;
   } catch (error) {
-    return handleServerError(error, "Login karte waqt error aaya.");
+    return handleServerError(error, "Unable to sign in. Please try again.");
   }
 }

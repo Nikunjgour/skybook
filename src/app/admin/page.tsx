@@ -43,7 +43,7 @@ export default function AdminDashboardPage() {
           setError(
             err instanceof ApiError
               ? err.message
-              : "Dashboard stats load karne me network error aaya."
+              : "Network error while loading dashboard statistics."
           );
         }
       })
@@ -152,7 +152,7 @@ export default function AdminDashboardPage() {
             <AlertCircle className="h-6 w-6" aria-hidden="true" />
           </div>
           <h2 className="text-lg font-bold text-slate-900">
-            Stats load nahi ho sake
+            Unable to load statistics
           </h2>
           <p className="mt-1 text-sm text-slate-500">{error}</p>
           <div className="mt-4">
@@ -227,8 +227,8 @@ export default function AdminDashboardPage() {
           keyExtractor={(row) => row.id}
           isLoading={isLoading}
           emptyIcon={<Ticket className="h-7 w-7" aria-hidden="true" />}
-          emptyTitle="Abhi tak koi booking nahi hui"
-          emptyDescription="Jaise hi users ya admin bookings create karenge, recent activity yahan dikhegi."
+          emptyTitle="No bookings yet"
+          emptyDescription="Recent booking activity will appear here once users or admins reserve seats."
         />
       </div>
     </div>

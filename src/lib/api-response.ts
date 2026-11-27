@@ -32,7 +32,7 @@ export function errorResponse(
 // Ye helper unexpected server errors ko safely handle karta hai bina secrets ya stack trace leak kiye. Input: unknown error aur fallback message. Output: 500 NextResponse JSON.
 export function handleServerError(
   error: unknown,
-  fallbackMessage = "Server error aaya hai. Thodi der baad dubara koshish karein."
+  fallbackMessage = "A server error occurred. Please try again shortly."
 ): NextResponse<ApiErrorResponse> {
   const message =
     error instanceof Error ? error.message : "Unknown server error";

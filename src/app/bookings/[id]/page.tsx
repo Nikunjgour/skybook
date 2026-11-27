@@ -47,7 +47,7 @@ function BookingDetailContent({ id }: { id: string }) {
           } else if (err instanceof ApiError) {
             setError(err.message);
           } else {
-            setError("Ticket detail load karne me network error aaya.");
+            setError("Network error while loading ticket details.");
           }
         }
       })
@@ -93,10 +93,10 @@ function BookingDetailContent({ id }: { id: string }) {
             <AlertCircle className="h-6 w-6" aria-hidden="true" />
           </div>
           <h1 className="text-lg font-bold text-slate-900">
-            Ticket open nahi ho saka
+            Unable to open ticket
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            {error ?? "Booking ya flight detail available nahi hai."}
+            {error ?? "Booking or flight details are unavailable."}
           </p>
           <div className="mt-5 flex justify-center gap-3">
             <Button variant="primary" size="sm" onClick={handleRetry}>
@@ -127,8 +127,8 @@ function BookingDetailContent({ id }: { id: string }) {
             aria-hidden="true"
           />
           <span>
-            Booking confirmed! Aapka e-ticket aur booking code (
-            {booking.bookingCode ?? booking.id}) ready hai.
+            Booking confirmed! Your e-ticket and booking code (
+            {booking.bookingCode ?? booking.id}) are ready.
           </span>
         </div>
       )}

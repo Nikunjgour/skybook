@@ -42,7 +42,7 @@ export async function GET(request: NextRequest) {
       maxPrice !== undefined &&
       minPrice > maxPrice
     ) {
-      return errorResponse("minPrice, maxPrice se zyada nahi ho sakta.", 400);
+      return errorResponse("Minimum price cannot exceed maximum price.", 400);
     }
 
     await connectDB();
@@ -144,6 +144,6 @@ export async function GET(request: NextRequest) {
 
     return successResponse({ flights: formattedFlights }, 200);
   } catch (error) {
-    return handleServerError(error, "Flights fetch karne me error aaya.");
+    return handleServerError(error, "Failed to fetch flights.");
   }
 }

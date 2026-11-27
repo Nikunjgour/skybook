@@ -33,14 +33,14 @@ export async function GET(
 
     const requestedDate = (request.nextUrl.searchParams.get("date") ?? "").trim();
     if (requestedDate && !/^\d{4}-\d{2}-\d{2}$/.test(requestedDate)) {
-      return errorResponse("Date YYYY-MM-DD format me honi chahiye.", 400);
+      return errorResponse("Date must be in YYYY-MM-DD format.", 400);
     }
 
     await connectDB();
 
     const flight = await FlightModel.findById(id);
     if (!flight) {
-      return errorResponse("Flight nahi mili.", 404);
+      return errorResponse("Flight not found.", 404);
     }
 
     const todayStr = getTodayDateString();
@@ -66,6 +66,6 @@ export async function GET(
       200
     );
   } catch (error) {
-    return handleServerError(error, "Flight detail fetch karne me error aaya.");
+    return handleServerError(error, "Failed to load flight details.");
   }
 }

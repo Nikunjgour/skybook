@@ -26,7 +26,7 @@ export async function GET(
   try {
     const authUser = await getCurrentUser();
     if (!authUser) {
-      return errorResponse("Booking dekhne ke liye login zaruri hai.", 401);
+      return errorResponse("Please sign in to view booking details.", 401);
     }
 
     const { id } = await context.params;
@@ -38,11 +38,11 @@ export async function GET(
 
     const booking = await BookingModel.findById(id).populate("flightId");
     if (!booking) {
-      return errorResponse("Booking nahi mili.", 404);
+      return errorResponse("Booking not found.", 404);
     }
 
-    if (booking.userId.toString() !== authUser.userId) {
-      return errorResponse("Aap kisi aur ki booking nahi dekh sakte.", 403);
+    if (!booking.userId || booking.userId.toString() !== authUser.userId) {
+      return errorResponse("You are not authorized to view this booking.", 403);
     }
 
     const populated = isPopulatedFlight(booking.flightId)
@@ -88,7 +88,7 @@ export async function GET(
       200
     );
   } catch (error) {
-    return handleServerError(error, "Booking detail fetch karne me error aaya.");
+    return handleServerError(error, "Failed to load booking details.");
   }
 }
 
@@ -100,7 +100,7 @@ export async function PATCH(
   try {
     const authUser = await getCurrentUser();
     if (!authUser) {
-      return errorResponse("Booking cancel karne ke liye login zaruri hai.", 401);
+      return errorResponse("Please sign in to cancel your booking.", 401);
     }
 
     const { id } = await context.params;
@@ -109,7 +109,7 @@ export async function PATCH(
     const result = await cancelBookingAndRestoreSeats(id, authUser.userId);
     if (!result.ok || !result.booking) {
       return errorResponse(
-        result.error ?? "Booking cancel nahi ho saki.",
+        result.error ?? "Unable to cancel this booking.",
         result.status
       );
     }
@@ -134,6 +134,6 @@ export async function PATCH(
       200
     );
   } catch (error) {
-    return handleServerError(error, "Booking cancel karne me error aaya.");
+    return handleServerError(error, "Failed to cancel booking.");
   }
 }

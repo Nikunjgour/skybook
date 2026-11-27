@@ -68,13 +68,13 @@ export function SearchForm({
       trimmedTo &&
       trimmedFrom.toLowerCase() === trimmedTo.toLowerCase()
     ) {
-      setError("Origin aur destination ek hi city nahi ho sakte.");
+      setError("Origin and destination cities cannot be the same.");
       return;
     }
 
     const today = minDate || getTodayDateString();
     if (date && date < today) {
-      setError("Past date ke liye flight search nahi kar sakte.");
+      setError("Flights cannot be searched for past dates.");
       return;
     }
 

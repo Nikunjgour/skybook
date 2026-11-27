@@ -113,17 +113,18 @@ export async function cancelBookingAndRestoreSeats(
 
   const existingBooking = await BookingModel.findById(bookingId);
   if (!existingBooking) {
-    return { ok: false, status: 404, error: "Booking nahi mili." };
+    return { ok: false, status: 404, error: "Booking not found." };
   }
 
   if (
     requireOwnerId &&
-    existingBooking.userId.toString() !== requireOwnerId
+    (!existingBooking.userId ||
+      existingBooking.userId.toString() !== requireOwnerId)
   ) {
     return {
       ok: false,
       status: 403,
-      error: "Aap sirf apni booking cancel kar sakte hain.",
+      error: "You can only cancel your own bookings.",
     };
   }
 
@@ -131,7 +132,7 @@ export async function cancelBookingAndRestoreSeats(
     return {
       ok: false,
       status: 400,
-      error: "Ye booking pehle hi cancel ho chuki hai.",
+      error: "This booking has already been cancelled.",
     };
   }
 
@@ -150,7 +151,7 @@ export async function cancelBookingAndRestoreSeats(
   );
 
   if (!cancelledBooking) {
-    return { ok: false, status: 400, error: "Booking cancel nahi ho saki." };
+    return { ok: false, status: 400, error: "Unable to cancel this booking." };
   }
 
   return { ok: true, status: 200, booking: cancelledBooking };

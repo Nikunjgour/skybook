@@ -66,7 +66,7 @@ function FlightDetailContent({ id }: { id: string }) {
           } else if (err instanceof ApiError) {
             setError(err.message);
           } else {
-            setError("Flight detail load karne me network error aaya.");
+            setError("Network error while loading flight details.");
           }
         }
       })
@@ -141,10 +141,10 @@ function FlightDetailContent({ id }: { id: string }) {
             <AlertCircle className="h-6 w-6" aria-hidden="true" />
           </div>
           <h1 className="text-lg font-bold text-slate-900">
-            Flight detail load nahi ho saki
+            Unable to load flight details
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            {error ?? "Flight schedule available nahi hai."}
+            {error ?? "Flight schedule is unavailable."}
           </p>
           <div className="mt-5">
             <Button variant="primary" size="sm" onClick={handleRetry}>
@@ -201,10 +201,10 @@ function FlightDetailContent({ id }: { id: string }) {
 
                 <p className="mt-2 text-xs text-slate-500">
                   {isCheckingDate
-                    ? "Selected date ki seats check ho rahi hain..."
+                    ? "Checking seat availability for the selected date..."
                     : runsOnSelectedDate
-                      ? `${formatDate(activeTravelDate)} par ${flight.seatsAvailable} seats available hain.`
-                      : "Chuni hui date par ye flight operate nahi karti — upar se operating date chunein."}
+                      ? `${flight.seatsAvailable} ${flight.seatsAvailable === 1 ? "seat" : "seats"} available on ${formatDate(activeTravelDate)}.`
+                      : "This flight does not operate on the selected date. Please pick an operating date above."}
                 </p>
               </Card>
             )}

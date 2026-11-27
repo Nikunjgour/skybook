@@ -134,7 +134,7 @@ export async function GET(request: NextRequest) {
       200
     );
   } catch (error) {
-    return handleServerError(error, "Admin bookings fetch karne me error aaya.");
+    return handleServerError(error, "Failed to fetch admin bookings.");
   }
 }
 
@@ -162,19 +162,19 @@ export async function POST(request: NextRequest) {
       !mongoose.Types.ObjectId.isValid(userId) ||
       !mongoose.Types.ObjectId.isValid(flightId)
     ) {
-      return errorResponse("Invalid user ID ya flight ID format.", 400);
+      return errorResponse("Invalid user ID or flight ID format.", 400);
     }
 
     await connectDB();
 
     const targetUser = await UserModel.findById(userId);
     if (!targetUser) {
-      return errorResponse("Selected user database me nahi mila.", 404);
+      return errorResponse("Selected user was not found.", 404);
     }
 
     if (targetUser.isBlocked) {
       return errorResponse(
-        "Blocked user ke naam se booking nahi ki ja sakti.",
+        "Bookings cannot be created for a blocked user.",
         400
       );
     }
@@ -221,6 +221,6 @@ export async function POST(request: NextRequest) {
       201
     );
   } catch (error) {
-    return handleServerError(error, "Admin booking create karne me error aaya.");
+    return handleServerError(error, "Failed to create admin booking.");
   }
 }

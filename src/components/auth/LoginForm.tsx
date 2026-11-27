@@ -51,15 +51,15 @@ export function LoginForm() {
     const trimmedEmail = email.trim();
 
     if (!trimmedEmail) {
-      nextErrors.email = "Email address zaruri hai.";
+      nextErrors.email = "Email address is required.";
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-      nextErrors.email = "Sahi email address enter karein.";
+      nextErrors.email = "Please enter a valid email address.";
     }
 
     if (!password) {
-      nextErrors.password = "Password zaruri hai.";
+      nextErrors.password = "Password is required.";
     } else if (password.length < 6) {
-      nextErrors.password = "Password kam se kam 6 characters ka hona chahiye.";
+      nextErrors.password = "Password must be at least 6 characters.";
     }
 
     return nextErrors;
@@ -91,7 +91,7 @@ export function LoginForm() {
       if (error instanceof ApiError) {
         setApiError(error.message);
       } else {
-        setApiError("Login karte waqt network error aaya.");
+        setApiError("Network error while signing in. Please try again.");
       }
     } finally {
       setIsSubmitting(false);

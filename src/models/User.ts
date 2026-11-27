@@ -16,21 +16,21 @@ const userSchema = new Schema<IUser>(
   {
     name: {
       type: String,
-      required: [true, "Name zaruri hai"],
+      required: [true, "Name is required."],
       trim: true,
       minlength: 2,
       maxlength: 80,
     },
     email: {
       type: String,
-      required: [true, "Email zaruri hai"],
+      required: [true, "Email is required."],
       unique: true,
       lowercase: true,
       trim: true,
     },
     passwordHash: {
       type: String,
-      required: [true, "Password hash zaruri hai"],
+      required: [true, "Password hash is required."],
       // Default queries me passwordHash expose na ho isliye select: false rakha hai
       select: false,
     },

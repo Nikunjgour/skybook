@@ -18,7 +18,7 @@ export async function GET() {
   try {
     const authUser = await getCurrentUser();
     if (!authUser) {
-      return errorResponse("Bookings dekhne ke liye login zaruri hai.", 401);
+      return errorResponse("Please sign in to view your bookings.", 401);
     }
 
     await connectDB();
@@ -58,7 +58,7 @@ export async function GET() {
 
     return successResponse({ bookings: formattedBookings }, 200);
   } catch (error) {
-    return handleServerError(error, "Bookings fetch karne me error aaya.");
+    return handleServerError(error, "Failed to load bookings.");
   }
 }
 
@@ -67,7 +67,7 @@ export async function POST(request: Request) {
   try {
     const authUser = await getCurrentUser();
     if (!authUser) {
-      return errorResponse("Ticket book karne ke liye login zaruri hai.", 401);
+      return errorResponse("Please sign in to book tickets.", 401);
     }
 
     let body: unknown;
@@ -123,6 +123,6 @@ export async function POST(request: Request) {
       201
     );
   } catch (error) {
-    return handleServerError(error, "Booking create karne me error aaya.");
+    return handleServerError(error, "Failed to create booking.");
   }
 }

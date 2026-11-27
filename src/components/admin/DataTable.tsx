@@ -37,8 +37,8 @@ export function DataTable<T>({
   error = null,
   onRetry,
   emptyIcon,
-  emptyTitle = "Koi record nahi mila",
-  emptyDescription = "Search ya filters change karke dubara check karein.",
+  emptyTitle = "No records found",
+  emptyDescription = "Try adjusting your search or filter criteria.",
   pagination,
   onPageChange,
 }: DataTableProps<T>) {
@@ -62,7 +62,7 @@ export function DataTable<T>({
           <AlertCircle className="h-6 w-6" aria-hidden="true" />
         </div>
         <h3 className="text-base font-bold text-slate-900">
-          Data load karne me error aaya
+          Unable to load data
         </h3>
         <p className="mt-1 text-sm text-slate-500">{error}</p>
         {onRetry && (

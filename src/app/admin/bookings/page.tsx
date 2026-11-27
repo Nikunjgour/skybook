@@ -103,7 +103,7 @@ export default function AdminBookingsPage() {
           setError(
             err instanceof ApiError
               ? err.message
-              : "Bookings load karne me error aaya."
+              : "Failed to load bookings."
           );
         }
       })
@@ -142,7 +142,7 @@ export default function AdminBookingsPage() {
           setModalError(
             err instanceof ApiError
               ? err.message
-              : "Users ya flights list load nahi ho saki."
+              : "Unable to load users or flights list."
           );
         }
       });
@@ -211,7 +211,7 @@ export default function AdminBookingsPage() {
     try {
       await cancelAdminBookingApi(cancelTarget.id);
       setActionMessage(
-        `Booking ${cancelTarget.bookingCode ?? cancelTarget.id} cancel ho gayi aur us date ki seats restore kar di gayin.`
+        `Booking ${cancelTarget.bookingCode ?? cancelTarget.id} has been cancelled and seats for that date have been restored.`
       );
       setCancelTarget(null);
       triggerReload();
@@ -219,7 +219,7 @@ export default function AdminBookingsPage() {
       if (err instanceof ApiError) {
         setActionError(err.message);
       } else {
-        setActionError("Booking cancel karne me error aaya.");
+        setActionError("An error occurred while cancelling the booking.");
       }
       setCancelTarget(null);
     } finally {
@@ -236,23 +236,23 @@ export default function AdminBookingsPage() {
     setModalError(null);
 
     if (!selectedUserId) {
-      setModalError("Pehle ek user select karein.");
+      setModalError("Please select a user first.");
       return;
     }
     if (!selectedFlightId) {
-      setModalError("Flight select karein.");
+      setModalError("Please select a flight.");
       return;
     }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(travelDate)) {
-      setModalError("Valid travel date select karein.");
+      setModalError("Please select a valid travel date.");
       return;
     }
     if (!runsOnDate) {
-      setModalError("Selected flight is travel date par operate nahi karti.");
+      setModalError("The selected flight does not operate on this travel date.");
       return;
     }
     if (passengerName.trim().length < 2) {
-      setModalError("Passenger naam kam se kam 2 characters ka likhein.");
+      setModalError("Passenger name must be at least 2 characters.");
       return;
     }
     if (
@@ -260,7 +260,7 @@ export default function AdminBookingsPage() {
       seats > availableSeatsForDate
     ) {
       setModalError(
-        `Is date par sirf ${availableSeatsForDate} seats available hain.`
+        `Only ${availableSeatsForDate} ${availableSeatsForDate === 1 ? "seat is" : "seats are"} available on this date.`
       );
       return;
     }
@@ -284,14 +284,14 @@ export default function AdminBookingsPage() {
       setSeats(1);
       setActionError(null);
       setActionMessage(
-        `Booking ${res.booking.bookingCode ?? res.booking.id} (${formatDate(res.booking.travelDate)}) create ho gayi hai.`
+        `Booking ${res.booking.bookingCode ?? res.booking.id} (${formatDate(res.booking.travelDate)}) has been created.`
       );
       triggerReload();
     } catch (err) {
       if (err instanceof ApiError) {
         setModalError(err.message);
       } else {
-        setModalError("Booking create karne me network error aaya.");
+        setModalError("Network error while creating booking.");
       }
     } finally {
       setIsCreating(false);
@@ -481,8 +481,8 @@ export default function AdminBookingsPage() {
         error={error}
         onRetry={triggerReload}
         emptyIcon={<Ticket className="h-7 w-7" aria-hidden="true" />}
-        emptyTitle="Koi booking nahi mili"
-        emptyDescription="Nayi booking create karein ya search filters adjust karein."
+        emptyTitle="No bookings found"
+        emptyDescription="Create a new booking or adjust your search filters."
         pagination={pagination}
         onPageChange={(nextPage) => {
           setIsLoading(true);
@@ -507,7 +507,7 @@ export default function AdminBookingsPage() {
                   Create Booking for User
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Selected user aur travel date ke liye seat reserve karein
+                  Reserve seats for the selected user and travel date
                 </p>
               </div>
               <button
@@ -615,7 +615,7 @@ export default function AdminBookingsPage() {
                       }`}
                     >
                       {!runsOnDate
-                        ? "Ye flight is date par operate nahi karti."
+                        ? "This flight does not operate on the selected date."
                         : availableSeatsForDate !== null
                           ? `${availableSeatsForDate} seats available on ${formatDate(travelDate)}`
                           : "Checking seat availability..."}
@@ -708,7 +708,7 @@ export default function AdminBookingsPage() {
         title="Cancel this booking?"
         description={
           cancelTarget
-            ? `Booking ${cancelTarget.bookingCode ?? cancelTarget.id} (${cancelTarget.seats} seats on ${formatDate(cancelTarget.travelDate)}) cancel ho jayegi aur us date ki seats restore ho jayengi.`
+            ? `Booking ${cancelTarget.bookingCode ?? cancelTarget.id} (${cancelTarget.seats} seats on ${formatDate(cancelTarget.travelDate)}) will be cancelled and its seats will be restored for this date.`
             : ""
         }
         confirmLabel="Yes, Cancel Booking"

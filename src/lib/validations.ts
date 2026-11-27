@@ -9,17 +9,17 @@ export const signupSchema = z.object({
   name: z
     .string()
     .trim()
-    .min(2, "Name kam se kam 2 characters ka hona chahiye.")
-    .max(80, "Name 80 characters se zyada nahi ho sakta."),
+    .min(2, "Name must be at least 2 characters.")
+    .max(80, "Name cannot exceed 80 characters."),
   email: z
     .string()
     .trim()
     .toLowerCase()
-    .email("Sahi email address enter karein."),
+    .email("Please enter a valid email address."),
   password: z
     .string()
-    .min(6, "Password kam se kam 6 characters ka hona chahiye.")
-    .max(100, "Password bahut lamba hai."),
+    .min(6, "Password must be at least 6 characters.")
+    .max(100, "Password cannot exceed 100 characters."),
 });
 
 // Ye Zod schema user login request body (email, password) validate karta hai
@@ -28,8 +28,8 @@ export const loginSchema = z.object({
     .string()
     .trim()
     .toLowerCase()
-    .email("Sahi email address enter karein."),
-  password: z.string().min(1, "Password zaruri hai."),
+    .email("Please enter a valid email address."),
+  password: z.string().min(1, "Password is required."),
 });
 
 // Ye Zod schema GET /api/flights search query parameters validate karta hai
@@ -39,7 +39,7 @@ export const flightSearchSchema = z.object({
   date: z
     .string()
     .trim()
-    .regex(DATE_REGEX, "Date YYYY-MM-DD format me honi chahiye.")
+    .regex(DATE_REGEX, "Date must be in YYYY-MM-DD format.")
     .optional(),
   airline: z.string().trim().optional(),
   minPrice: z.coerce.number().min(0).optional(),
@@ -49,24 +49,24 @@ export const flightSearchSchema = z.object({
 // Ye Zod schema POST /api/bookings request body (flightId, passengerName, travelDate, seats) validate karta hai
 export const createBookingSchema = z
   .object({
-    flightId: z.string().trim().min(1, "Flight ID zaruri hai."),
+    flightId: z.string().trim().min(1, "Flight ID is required."),
     passengerName: z
       .string()
       .trim()
-      .min(2, "Passenger name kam se kam 2 characters ka hona chahiye.")
-      .max(100, "Passenger name 100 characters se zyada nahi ho sakta."),
+      .min(2, "Passenger name must be at least 2 characters.")
+      .max(100, "Passenger name cannot exceed 100 characters."),
     travelDate: z
       .string()
       .trim()
-      .regex(DATE_REGEX, "Travel date YYYY-MM-DD format me honi chahiye."),
+      .regex(DATE_REGEX, "Travel date must be in YYYY-MM-DD format."),
     seats: z
-      .number({ message: "Seats ek valid number hona chahiye." })
-      .int("Seats whole number hona chahiye.")
-      .min(1, "Kam se kam 1 seat book karni hogi.")
-      .max(9, "Ek booking me maximum 9 seats allowed hain."),
+      .number({ message: "Seats must be a valid number." })
+      .int("Seats must be a whole number.")
+      .min(1, "You must book at least 1 seat.")
+      .max(9, "A maximum of 9 seats are allowed per booking."),
   })
   .refine((data) => data.travelDate >= getTodayDateString(), {
-    message: "Past date ke liye ticket book nahi kar sakte.",
+    message: "Tickets cannot be booked for past dates.",
     path: ["travelDate"],
   });
 
@@ -76,22 +76,22 @@ export const adminFlightSchema = z
     airline: z
       .string()
       .trim()
-      .min(2, "Airline naam kam se kam 2 characters ka hona chahiye."),
+      .min(2, "Airline name must be at least 2 characters."),
     airlineCode: z
       .string()
       .trim()
       .toUpperCase()
-      .min(2, "Airline code 2-4 characters ka hona chahiye.")
+      .min(2, "Airline code must be 2–4 characters.")
       .max(4)
       .optional(),
     flightNumber: z
       .string()
       .trim()
       .toUpperCase()
-      .min(3, "Flight number kam se kam 3 characters ka hona chahiye."),
-    from: z.string().trim().min(2, "Origin city zaruri hai."),
+      .min(3, "Flight number must be at least 3 characters."),
+    from: z.string().trim().min(2, "Origin city is required."),
     fromCode: z.string().trim().toUpperCase().min(2).max(4).optional(),
-    to: z.string().trim().min(2, "Destination city zaruri hai."),
+    to: z.string().trim().min(2, "Destination city is required."),
     toCode: z.string().trim().toUpperCase().min(2).max(4).optional(),
     scheduleType: z.enum(["daily", "special"]),
     operatingDays: z
@@ -101,32 +101,32 @@ export const adminFlightSchema = z
     date: z
       .string()
       .trim()
-      .regex(DATE_REGEX, "Date YYYY-MM-DD format me honi chahiye.")
+      .regex(DATE_REGEX, "Date must be in YYYY-MM-DD format.")
       .nullable()
       .optional(),
     departureTime: z
       .string()
       .trim()
-      .regex(TIME_REGEX, "Departure time HH:MM (24-hour) format me hona chahiye."),
+      .regex(TIME_REGEX, "Departure time must be in 24-hour HH:MM format."),
     arrivalTime: z
       .string()
       .trim()
-      .regex(TIME_REGEX, "Arrival time HH:MM (24-hour) format me hona chahiye."),
+      .regex(TIME_REGEX, "Arrival time must be in 24-hour HH:MM format."),
     price: z
-      .number({ message: "Price ek valid number hona chahiye." })
-      .positive("Price 0 se zyada hona chahiye."),
+      .number({ message: "Price must be a valid number." })
+      .positive("Price must be greater than 0."),
     seatsTotal: z
-      .number({ message: "Total seats ek valid number hona chahiye." })
-      .int("Total seats whole number hona chahiye.")
-      .min(1, "Total seats kam se kam 1 honi chahiye.")
-      .max(500, "Total seats 500 se zyada nahi ho sakti."),
+      .number({ message: "Total seats must be a valid number." })
+      .int("Total seats must be a whole number.")
+      .min(1, "Total seats must be at least 1.")
+      .max(500, "Total seats cannot exceed 500."),
     status: z.enum(["scheduled", "cancelled"]).optional(),
   })
   .superRefine((data, ctx) => {
     if (data.from.toLowerCase() === data.to.toLowerCase()) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: "Origin aur destination ek hi city nahi ho sakte.",
+        message: "Origin and destination cities cannot be the same.",
         path: ["to"],
       });
     }
@@ -134,7 +134,7 @@ export const adminFlightSchema = z
     if (timeToMinutes(data.arrivalTime) <= timeToMinutes(data.departureTime)) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: "Arrival time, departure time ke baad ka hona chahiye.",
+        message: "Arrival time must be after departure time.",
         path: ["arrivalTime"],
       });
     }
@@ -143,13 +143,13 @@ export const adminFlightSchema = z
       if (!data.date) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
-          message: "Special flight ke liye date select karna zaruri hai.",
+          message: "A date is required for a special flight.",
           path: ["date"],
         });
       } else if (data.date < getTodayDateString()) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
-          message: "Special flight ki date aaj ya aane wale din ki honi chahiye.",
+          message: "Special flight date must be today or in the future.",
           path: ["date"],
         });
       }
@@ -160,7 +160,7 @@ export const adminFlightSchema = z
       if (uniqueDays.length === 0) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
-          message: "Daily flight ke liye kam se kam ek operating day chunein.",
+          message: "Select at least one operating day for a daily flight.",
           path: ["operatingDays"],
         });
       }
@@ -181,24 +181,24 @@ export const adminFlightUpdateSchema = z.object({
   date: z
     .string()
     .trim()
-    .regex(DATE_REGEX, "Date YYYY-MM-DD format me honi chahiye.")
+    .regex(DATE_REGEX, "Date must be in YYYY-MM-DD format.")
     .nullable()
     .optional(),
   departureTime: z
     .string()
     .trim()
-    .regex(TIME_REGEX, "Departure time HH:MM format me hona chahiye.")
+    .regex(TIME_REGEX, "Departure time must be in 24-hour HH:MM format.")
     .optional(),
   arrivalTime: z
     .string()
     .trim()
-    .regex(TIME_REGEX, "Arrival time HH:MM format me hona chahiye.")
+    .regex(TIME_REGEX, "Arrival time must be in 24-hour HH:MM format.")
     .optional(),
-  price: z.number().positive("Price 0 se zyada hona chahiye.").optional(),
+  price: z.number().positive("Price must be greater than 0.").optional(),
   seatsTotal: z
     .number()
-    .int("Total seats whole number hona chahiye.")
-    .min(1, "Total seats kam se kam 1 honi chahiye.")
+    .int("Total seats must be a whole number.")
+    .min(1, "Total seats must be at least 1.")
     .max(500)
     .optional(),
   status: z.enum(["scheduled", "cancelled"]).optional(),
@@ -207,25 +207,25 @@ export const adminFlightUpdateSchema = z.object({
 // Ye Zod schema Admin Booking create request body (userId, flightId, passengerName, travelDate, seats) validate karta hai
 export const adminCreateBookingSchema = z
   .object({
-    userId: z.string().trim().min(1, "User select karna zaruri hai."),
-    flightId: z.string().trim().min(1, "Flight select karna zaruri hai."),
+    userId: z.string().trim().min(1, "Please select a user."),
+    flightId: z.string().trim().min(1, "Please select a flight."),
     passengerName: z
       .string()
       .trim()
-      .min(2, "Passenger name kam se kam 2 characters ka hona chahiye.")
+      .min(2, "Passenger name must be at least 2 characters.")
       .max(100),
     travelDate: z
       .string()
       .trim()
-      .regex(DATE_REGEX, "Travel date YYYY-MM-DD format me honi chahiye."),
+      .regex(DATE_REGEX, "Travel date must be in YYYY-MM-DD format."),
     seats: z
-      .number({ message: "Seats ek valid number hona chahiye." })
-      .int("Seats whole number hona chahiye.")
-      .min(1, "Kam se kam 1 seat book karni hogi.")
-      .max(9, "Ek booking me maximum 9 seats allowed hain."),
+      .number({ message: "Seats must be a valid number." })
+      .int("Seats must be a whole number.")
+      .min(1, "At least 1 seat must be booked.")
+      .max(9, "A maximum of 9 seats are allowed per booking."),
   })
   .refine((data) => data.travelDate >= getTodayDateString(), {
-    message: "Past date ke liye booking nahi kar sakte.",
+    message: "Bookings cannot be created for past dates.",
     path: ["travelDate"],
   });
 
@@ -238,7 +238,7 @@ export const adminUpdateUserSchema = z
   .refine(
     (data) => data.role !== undefined || data.isBlocked !== undefined,
     {
-      message: "Role ya block status me se kam se kam ek field zaruri hai.",
+      message: "At least one field (role or block status) must be provided.",
     }
   );
 

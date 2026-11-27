@@ -79,7 +79,7 @@ export default function AdminFlightDetailPage({
           } else if (err instanceof ApiError) {
             setError(err.message);
           } else {
-            setError("Flight seats aur bookings load karne me error aaya.");
+            setError("Failed to load flight seats and bookings.");
           }
         }
       })
@@ -111,7 +111,7 @@ export default function AdminFlightDetailPage({
     try {
       await cancelAdminBookingApi(cancelTarget.id);
       setStatusMessage(
-        `Booking ${cancelTarget.bookingCode ?? cancelTarget.id} cancel ho gayi aur seats restore ho gayin.`
+        `Booking ${cancelTarget.bookingCode ?? cancelTarget.id} has been cancelled and seats for that date have been restored.`
       );
       setCancelTarget(null);
       triggerReload();
@@ -119,7 +119,7 @@ export default function AdminFlightDetailPage({
       if (err instanceof ApiError) {
         setError(err.message);
       } else {
-        setError("Booking cancel karne me error aaya.");
+        setError("An error occurred while cancelling the booking.");
       }
       setCancelTarget(null);
     } finally {
@@ -263,7 +263,7 @@ export default function AdminFlightDetailPage({
             <AlertCircle className="h-6 w-6" aria-hidden="true" />
           </div>
           <h1 className="text-lg font-bold text-slate-900">
-            Flight detail load nahi ho saki
+            Unable to load flight details
           </h1>
           <p className="mt-1 text-sm text-slate-500">{error}</p>
           <div className="mt-4">
@@ -322,8 +322,8 @@ export default function AdminFlightDetailPage({
               data={bookings}
               keyExtractor={(row) => row.id}
               emptyIcon={<Ticket className="h-7 w-7" aria-hidden="true" />}
-              emptyTitle="Is date par koi booking nahi hai"
-              emptyDescription="Upar date picker se kisi aur date ki seats aur bookings check karein."
+              emptyTitle="No bookings on this date"
+              emptyDescription="Select another date using the date picker above to view seat availability and bookings."
             />
           </div>
         </>
@@ -334,7 +334,7 @@ export default function AdminFlightDetailPage({
         title="Cancel this booking?"
         description={
           cancelTarget
-            ? `Booking ${cancelTarget.bookingCode ?? cancelTarget.id} (${cancelTarget.seats} seats on ${formatDate(cancelTarget.travelDate)}) cancel ho jayegi aur us date ki seats restore ho jayengi.`
+            ? `Booking ${cancelTarget.bookingCode ?? cancelTarget.id} (${cancelTarget.seats} seats on ${formatDate(cancelTarget.travelDate)}) will be cancelled and its seats will be restored for this date.`
             : ""
         }
         confirmLabel="Yes, Cancel Booking"

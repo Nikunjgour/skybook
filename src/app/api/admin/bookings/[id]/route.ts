@@ -27,7 +27,7 @@ export async function PATCH(
     const result = await cancelBookingAndRestoreSeats(id);
     if (!result.ok || !result.booking) {
       return errorResponse(
-        result.error ?? "Booking cancel nahi ho saki.",
+        result.error ?? "Unable to cancel booking.",
         result.status
       );
     }
@@ -52,6 +52,6 @@ export async function PATCH(
       200
     );
   } catch (error) {
-    return handleServerError(error, "Admin booking cancel karne me error aaya.");
+    return handleServerError(error, "Failed to cancel admin booking.");
   }
 }

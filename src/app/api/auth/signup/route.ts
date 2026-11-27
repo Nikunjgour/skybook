@@ -31,7 +31,7 @@ export async function POST(request: Request) {
     // Duplicate email check karte hain taaki ek email se do accounts na banein
     const existingUser = await UserModel.findOne({ email });
     if (existingUser) {
-      return errorResponse("Is email se account pehle se register hai.", 409);
+      return errorResponse("An account with this email is already registered.", 409);
     }
 
     const passwordHash = await bcrypt.hash(password, 12);
@@ -64,6 +64,6 @@ export async function POST(request: Request) {
     setAuthCookie(response, token);
     return response;
   } catch (error) {
-    return handleServerError(error, "Signup karte waqt error aaya.");
+    return handleServerError(error, "Unable to create your account. Please try again.");
   }
 }

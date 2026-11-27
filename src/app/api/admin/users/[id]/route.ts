@@ -45,18 +45,18 @@ export async function PATCH(
     const isSelf = id === guard.admin._id.toString();
 
     if (isSelf && role === "user") {
-      return errorResponse("Aap khud ka admin role nahi hata sakte.", 400);
+      return errorResponse("You cannot remove your own admin role.", 400);
     }
 
     if (isSelf && isBlocked === true) {
-      return errorResponse("Aap khud ko block nahi kar sakte.", 400);
+      return errorResponse("You cannot block your own account.", 400);
     }
 
     await connectDB();
 
     const targetUser = await UserModel.findById(id);
     if (!targetUser) {
-      return errorResponse("User nahi mila.", 404);
+      return errorResponse("User not found.", 404);
     }
 
     // Agar kisi admin ko demote kar rahe hain to confirm karte hain ki kam se kam 1 aur admin bache
@@ -64,7 +64,7 @@ export async function PATCH(
       const adminCount = await UserModel.countDocuments({ role: "admin" });
       if (adminCount <= 1) {
         return errorResponse(
-          "System ka aakhri admin demote nahi kiya ja sakta.",
+          "Cannot demote the last remaining administrator.",
           400
         );
       }
@@ -93,7 +93,7 @@ export async function PATCH(
       200
     );
   } catch (error) {
-    return handleServerError(error, "User update karne me error aaya.");
+    return handleServerError(error, "Failed to update user.");
   }
 }
 
@@ -112,21 +112,21 @@ export async function DELETE(
     }
 
     if (id === guard.admin._id.toString()) {
-      return errorResponse("Aap khud ka account delete nahi kar sakte.", 400);
+      return errorResponse("You cannot delete your own account.", 400);
     }
 
     await connectDB();
 
     const targetUser = await UserModel.findById(id);
     if (!targetUser) {
-      return errorResponse("User nahi mila.", 404);
+      return errorResponse("User not found.", 404);
     }
 
     if (targetUser.role === "admin") {
       const adminCount = await UserModel.countDocuments({ role: "admin" });
       if (adminCount <= 1) {
         return errorResponse(
-          "System ka aakhri admin delete nahi kiya ja sakta.",
+          "Cannot delete the last remaining administrator.",
           400
         );
       }
@@ -146,11 +146,11 @@ export async function DELETE(
 
     return successResponse(
       {
-        message: "User delete ho gaya aur uski confirmed bookings cancel karke seats restore kar di gayi.",
+        message: "User deleted and all their confirmed bookings have been cancelled.",
       },
       200
     );
   } catch (error) {
-    return handleServerError(error, "User delete karne me error aaya.");
+    return handleServerError(error, "Failed to delete user.");
   }
 }

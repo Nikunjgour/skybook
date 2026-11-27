@@ -53,7 +53,7 @@ export default function MyBookingsPage() {
           setError(
             err instanceof ApiError
               ? err.message
-              : "Bookings load karne me network error aaya."
+              : "Network error while loading bookings."
           );
         }
       })
@@ -92,14 +92,14 @@ export default function MyBookingsPage() {
         )
       );
       setStatusMessage(
-        `Booking ${confirmTarget.bookingCode ?? targetId} cancel ho gayi hai aur seats flight me wapas add ho gayi hain.`
+        `Booking ${confirmTarget.bookingCode ?? targetId} has been cancelled and the seats have been released.`
       );
       setConfirmTarget(null);
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.message);
       } else {
-        setError("Booking cancel karte waqt error aaya.");
+        setError("An error occurred while cancelling your booking.");
       }
     } finally {
       setCancellingId(null);
@@ -210,7 +210,7 @@ export default function MyBookingsPage() {
           <EmptyState
             icon={<Ticket className="h-7 w-7" aria-hidden="true" />}
             title={`No ${activeTab === "all" ? "" : activeTab} bookings found`}
-            description="Jab aap SkyBook par koi flight book karenge, aapki ticket aur itinerary details yahan dikhengi."
+            description="When you book a flight on SkyBook, your ticket and itinerary details will appear here."
             action={
               <Link
                 href="/flights"
@@ -253,8 +253,8 @@ export default function MyBookingsPage() {
                 {confirmTarget.bookingCode ?? confirmTarget.id}
               </span>{" "}
               ({confirmTarget.seats}{" "}
-              {confirmTarget.seats === 1 ? "seat" : "seats"}) cancel ho jayegi
-              aur booked seats flight me wapas add ho jayengi.
+              {confirmTarget.seats === 1 ? "seat" : "seats"}) will be cancelled
+              and the reserved seats will be returned to the flight inventory.
             </p>
             <div className="mt-6 flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
               <Button

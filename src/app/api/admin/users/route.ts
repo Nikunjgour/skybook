@@ -96,6 +96,6 @@ export async function GET(request: NextRequest) {
       200
     );
   } catch (error) {
-    return handleServerError(error, "Users list fetch karne me error aaya.");
+    return handleServerError(error, "Failed to load users list.");
   }
 }
